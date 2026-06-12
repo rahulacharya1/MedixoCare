@@ -9,7 +9,8 @@ import os
 
 from hospitals.utils import get_current_hospital
 from hospitals.models import Hospital
-from doctors.models import Specialist
+from doctors.models import Specialist, Doctor
+from users.models import Patient
 from core.forms import ContactForm
 
 def home(request):
@@ -35,9 +36,7 @@ def home(request):
     })
 
 def about(request):
-    from doctors.models import Doctor
-    from users.models import Patient
-    from hospitals.models import Hospital
+
 
     hospitals_count = Hospital.objects.filter(is_active=True).count()
     doctors_count = Doctor.objects.count()
@@ -90,29 +89,12 @@ def contact(request):
             
     return render(request, "public/contact.html")
 
-def send_email_view(request):
-    try:
-        send_mail(
-            'Hello User',
-            'Welcome to my Django app',
-            settings.DEFAULT_FROM_EMAIL,
-            ['user@gmail.com'],
-            fail_silently=False,
-        )
-        return HttpResponse("Email Sent ✅")
-    except Exception as e:
-        return HttpResponse(f"Error sending email: {str(e)}", status=500)
-
-def send_html_email_view(request):
-    try:
-        email = EmailMessage(
-            'Subject',
-            '<h1>Hello</h1><p>This is HTML email</p>',
-            settings.DEFAULT_FROM_EMAIL,
-            ['user@gmail.com'],
-        )
-        email.content_subtype = 'html'
-        email.send(fail_silently=False)
-        return HttpResponse("HTML Email Sent ✅")
-    except Exception as e:
-        return HttpResponse(f"Error sending HTML email: {str(e)}", status=500)
+def robots_txt(request):
+    lines = [
+        "User-agent: *",
+        "Disallow: /superadmin/",
+        "Disallow: /admin/",
+        "Disallow: /dashboard/",
+        "Sitemap: http://127.0.0.1:8000/sitemap.xml",
+    ]
+    return HttpResponse("\n".join(lines), content_type="text/plain")

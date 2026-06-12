@@ -25,6 +25,11 @@ class Appointment(models.Model):
     class Meta:
         unique_together = ("doctor", "date", "time")
         ordering = ["-date", "-time"]
+        indexes = [
+            models.Index(fields=['date', 'status']),
+            models.Index(fields=['user', 'status']),
+            models.Index(fields=['doctor', 'date']),
+        ]
 
     def __str__(self):
         return f"{self.name} - {self.doctor.name}"

@@ -4,6 +4,7 @@ from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib.auth.models import User
 from django.contrib.auth import update_session_auth_hash
 from django.db import IntegrityError
+from django.core.paginator import Paginator
 
 from core.activity import log_activity
 from hospitals.models import Hospital
@@ -44,7 +45,10 @@ def view_hospital(request):
     if not request.user.is_superuser:
         messages.error(request, "Only super admin can manage hospitals")
         return redirect("admin-dashboard")
-    hospitals = Hospital.objects.all().order_by('name')
+    hospitals_list = Hospital.objects.all().order_by('name')
+    paginator = Paginator(hospitals_list, 10)
+    page_number = request.GET.get('page')
+    hospitals = paginator.get_page(page_number)
     return render(request, "admin/view_hospital.html", {"hospitals": hospitals})
 
 @hospital_admin_required
@@ -149,7 +153,10 @@ def view_hospital_admins(request):
         messages.error(request, "Only super admin can view hospital admins")
         return redirect("admin-dashboard")
 
-    admins = HospitalAdminProfile.objects.select_related('user', 'hospital').order_by('hospital__name', 'user__username')
+    admins_list = HospitalAdminProfile.objects.select_related('user', 'hospital').order_by('hospital__name', 'user__username')
+    paginator = Paginator(admins_list, 10)
+    page_number = request.GET.get('page')
+    admins = paginator.get_page(page_number)
     return render(request, "admin/view_hospital_admins.html", {"admins": admins})
 
 @hospital_admin_required

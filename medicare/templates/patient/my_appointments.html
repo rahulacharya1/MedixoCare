@@ -104,6 +104,7 @@
             </div>
             {% endfor %}
         </div>
+        {% include "layouts/pagination.html" with page_obj=appointments %}
     </div>
 </div>
 {% endblock %}

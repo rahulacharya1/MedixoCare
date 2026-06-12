@@ -106,10 +106,10 @@
             <div class="flex items-center gap-3 bg-slate-800/50 p-3 rounded-2xl border border-slate-700">
                 <div
                     class="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center font-bold text-xs text-white">
-                    AD</div>
+                    {{ request.user.username|slice:":2"|upper }}</div>
                 <div class="overflow-hidden">
-                    <p class="text-xs font-bold text-white truncate">Administrator</p>
-                    <p class="text-[10px] text-slate-500 truncate">support.medixocare@gmail.com</p>
+                    <p class="text-xs font-bold text-white truncate">{{ request.user.first_name|default:request.user.username }}</p>
+                    <p class="text-[10px] text-slate-500 truncate">{{ request.user.email|default:"No email" }}</p>
                 </div>
             </div>
         </div>
@@ -211,8 +211,11 @@
     menuBtn?.addEventListener("click", toggleSidebar);
     overlay?.addEventListener("click", toggleSidebar);
 
-    setInterval(() => {
-        document.getElementById('clock').innerText = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    }, 1000);
+    const clockEl = document.getElementById('clock');
+    if (clockEl) {
+        setInterval(() => {
+            clockEl.innerText = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        }, 1000);
+    }
 </script>
 {% endblock %}

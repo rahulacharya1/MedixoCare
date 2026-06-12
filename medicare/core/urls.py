@@ -1,18 +1,21 @@
 from django.urls import path
+from django.contrib.sitemaps.views import sitemap
+from core.sitemaps import StaticViewSitemap
 from core.views import (
     home,
     about,
     contact,
-    send_email_view,
-    send_html_email_view,
+    robots_txt,
 )
+
+sitemaps = {
+    'static': StaticViewSitemap,
+}
 
 urlpatterns = [
     path('', home, name='home'),
     path('about/', about, name='about'),
     path('contact/', contact, name='contact'),
-
-    # ⚠️ Debug/test routes — REMOVE before going to production
-    path('test-email/', send_email_view, name='test_email'),
-    path('test-html-email/', send_html_email_view, name='test_html_email'),
+    path('robots.txt', robots_txt, name='robots_txt'),
+    path('sitemap.xml', sitemap, {'sitemaps': sitemaps}, name='django.contrib.sitemaps.views.sitemap'),
 ]

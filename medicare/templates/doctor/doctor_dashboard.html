@@ -127,8 +127,8 @@
                 <div class="text-center py-10 rounded-2xl border border-dashed border-slate-200 text-slate-400 font-bold text-sm">
                     No appointments assigned yet.
                 </div>
-                {% endfor %}
             </div>
+            {% include "layouts/pagination.html" with page_obj=appointments %}
         </div>
 
     </div>

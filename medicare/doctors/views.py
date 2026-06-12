@@ -6,6 +6,7 @@ from django.utils import timezone
 from django.utils.text import slugify
 from django.db.models import Q
 from django.db import IntegrityError
+from django.core.paginator import Paginator
 from datetime import datetime
 
 from core.activity import log_activity
@@ -19,9 +20,8 @@ from hospitals.models import Hospital
 from hospitals.views import hospital_admin_required, get_admin_hospital
 from doctors.models import Specialist, Doctor
 from doctors.forms import AddDoctorForm, EditDoctorForm, AddSpecialistForm
-
-# Dynamic model retrieval to prevent cyclic dependencies
-from django.apps import apps
+from appointments.models import Appointment
+from appointments.forms import RescheduleForm
 
 @login_required(login_url='login')
 def doctor_dashboard(request):
@@ -33,8 +33,11 @@ def doctor_dashboard(request):
     if doctor.hospital_id:
         request.session["hospital_id"] = doctor.hospital_id
 
-    Appointment = apps.get_model('appointments', 'Appointment')
-    appointments = Appointment.objects.filter(doctor=doctor).order_by('-date', '-time')
+    appointments_list = Appointment.objects.filter(doctor=doctor).order_by('-date', '-time')
+
+    paginator = Paginator(appointments_list, 10)
+    page_number = request.GET.get('page')
+    appointments = paginator.get_page(page_number)
 
     return render(request, 'doctor/doctor_dashboard.html', {
         "doctor": doctor,
@@ -85,11 +88,9 @@ def doctor_reschedule_appointment(request, id):
         messages.error(request, "Doctor profile not found.")
         return redirect('doctor_dashboard')
 
-    Appointment = apps.get_model('appointments', 'Appointment')
     appointment = get_object_or_404(Appointment, id=id, doctor=doctor)
 
     if request.method == "POST":
-        from appointments.forms import RescheduleForm
         form = RescheduleForm(request.POST, instance=appointment, doctor=doctor)
         if form.is_valid():
             appointment = form.save(commit=False)
@@ -152,18 +153,22 @@ def view_doctor(request):
     if admin_hospital:
         hospitals = hospitals.filter(id=admin_hospital.id)
 
-    doctors = Doctor.objects.all().order_by('specialist__name', 'name')
+    doctors_list = Doctor.objects.all().order_by('specialist__name', 'name')
     if admin_hospital:
-        doctors = doctors.filter(hospital=admin_hospital)
+        doctors_list = doctors_list.filter(hospital=admin_hospital)
 
     search_query = request.GET.get('search', '')
     hospital_id = request.GET.get('hospital', '')
     
     if search_query:
-        doctors = doctors.filter(name__icontains=search_query)
+        doctors_list = doctors_list.filter(name__icontains=search_query)
 
     if hospital_id and request.user.is_superuser:
-        doctors = doctors.filter(hospital_id=hospital_id)
+        doctors_list = doctors_list.filter(hospital_id=hospital_id)
+
+    paginator = Paginator(doctors_list, 10)
+    page_number = request.GET.get('page')
+    doctors = paginator.get_page(page_number)
 
     return render(request, "admin/view_doctor.html", {
         "doctors": doctors,

@@ -16,6 +16,7 @@ from django.utils import timezone
 from django.db.models import Q, Count, Sum
 from django.conf import settings
 from django.urls import reverse
+from django.core.paginator import Paginator
 
 from core.activity import log_activity
 from core.notifications import (
@@ -23,16 +24,16 @@ from core.notifications import (
     notify_appointment_confirmed,
     notify_appointment_cancelled,
 )
+from core.models import ActivityLog
 from hospitals.utils import get_current_hospital
 from hospitals.models import Hospital
 from hospitals.views import hospital_admin_required, get_admin_hospital
 
 from doctors.models import Doctor, Specialist
 from users.models import Patient
+from appointments.models import Appointment
 from appointments.forms import BookAppointmentForm, EditAppointmentForm
-
-# Resolve payment dependency dynamically
-from django.apps import apps
+from payments.models import Payment
 
 # Setup razorpay client
 client = razorpay.Client(
@@ -67,7 +68,6 @@ def book_appointment(request, slug):
             selected_time = form.cleaned_data["time"]
             message = form.cleaned_data.get("message")
 
-            from appointments.models import Appointment
             fees = doctor.fees if doctor.fees else 500
             amount_in_paise = int(fees) * 100
 
@@ -122,7 +122,6 @@ def book_appointment(request, slug):
 
 @login_required(login_url='login')
 def edit_appointment(request, id):
-    from appointments.models import Appointment
     appointment = get_object_or_404(Appointment, id=id, user=request.user)
 
     if request.method == "POST":
@@ -157,7 +156,6 @@ def get_booked_slots(request):
     except ValueError:
         return JsonResponse({"success": False, "booked_slots": []})
 
-    from appointments.models import Appointment
     booked_qs = Appointment.objects.filter(
         doctor_id=doctor_id,
         date=selected_date
@@ -172,7 +170,6 @@ def get_booked_slots(request):
 @login_required(login_url='login')
 @require_POST
 def cancel_appointment(request, id):
-    from appointments.models import Appointment
     appointment = get_object_or_404(Appointment, id=id, user=request.user)
 
     if appointment.status in ("Cancelled", "Completed"):
@@ -196,23 +193,24 @@ def cancel_appointment(request, id):
 @login_required(login_url='login')
 def my_appointments(request):
     current_hospital = get_current_hospital(request)
-    from appointments.models import Appointment
-    appointments = Appointment.objects.filter(
+    appointments_list = Appointment.objects.filter(
         user=request.user
     ).order_by('-date', '-time')
     if current_hospital:
-        appointments = appointments.filter(Q(hospital=current_hospital) | Q(hospital__isnull=True)).order_by('-date', '-time')
+        appointments_list = appointments_list.filter(Q(hospital=current_hospital) | Q(hospital__isnull=True)).order_by('-date', '-time')
+    
+    paginator = Paginator(appointments_list, 10)
+    page_number = request.GET.get('page')
+    appointments = paginator.get_page(page_number)
     return render(request, "patient/my_appointments.html", {
         "appointments": appointments
     })
 
 @login_required(login_url='login')
 def download_appointment_slip(request, id):
-    from appointments.models import Appointment
     appointment = get_object_or_404(Appointment.objects.select_related("doctor", "hospital"), id=id, user=request.user)
     
-    Payment = apps.get_model('payments', 'Payment')
-    payment = Payment.objects.filter(appointment=appointment, status=True).order_by("-created_at").first()
+    payment = Payment.objects.filter(appointment=appointment, status='success').order_by("-created_at").first()
     amount = payment.amount if payment else (appointment.doctor.fees or 500)
 
     buffer = BytesIO()
@@ -422,7 +420,6 @@ def dashboard(request):
 
     doctor_qs = Doctor.objects.all()
     patient_qs = Patient.objects.all()
-    from appointments.models import Appointment
     appointment_qs = Appointment.objects.all()
 
     if admin_hospital:
@@ -479,7 +476,7 @@ def dashboard(request):
 
         Payment = apps.get_model('payments', 'Payment')
         revenue_rows = (
-            Payment.objects.filter(status=True, appointment__hospital__isnull=False)
+            Payment.objects.filter(status='success', appointment__hospital__isnull=False)
             .values('appointment__hospital')
             .annotate(total_revenue=Sum('amount'))
         )
@@ -520,7 +517,6 @@ def dashboard(request):
             'active_patients': Patient.objects.filter(user__is_active=True).count(),
         }
 
-    from core.models import ActivityLog
     if request.user.is_superuser:
         recent_activity_logs = ActivityLog.objects.all().order_by('-id')[:10]
     else:
@@ -553,33 +549,36 @@ def dashboard(request):
 
 @hospital_admin_required
 def view_appointment(request):
-    from appointments.models import Appointment
-    appointments = Appointment.objects.all().order_by('-date', 'time')
+    appointments_list = Appointment.objects.all().order_by('-date', 'time')
     admin_hospital = get_admin_hospital(request)
     if admin_hospital:
-        appointments = appointments.filter(hospital=admin_hospital)
+        appointments_list = appointments_list.filter(hospital=admin_hospital)
 
     status_filter = request.GET.get('status_filter', 'active')
     if status_filter == 'cancelled':
-        appointments = appointments.filter(status='Cancelled')
+        appointments_list = appointments_list.filter(status='Cancelled')
     elif status_filter == 'all':
         pass
     else:
-        appointments = appointments.exclude(status='Cancelled')
+        appointments_list = appointments_list.exclude(status='Cancelled')
 
     search_query = request.GET.get('search', '')
     if search_query:
-        appointments = appointments.filter(
+        appointments_list = appointments_list.filter(
             Q(name__icontains=search_query) | 
             Q(doctor__name__icontains=search_query)
         )
 
     date_filter = request.GET.get('date_filter', '')
     if date_filter:
-        appointments = appointments.filter(date=date_filter)
+        appointments_list = appointments_list.filter(date=date_filter)
+
+    paginator = Paginator(appointments_list, 10)
+    page_number = request.GET.get('page')
+    page_obj = paginator.get_page(page_number)
 
     return render(request, "admin/view_appointment.html", {
-        "appointments": appointments,
+        "appointments": page_obj,
         "search_query": search_query,
         "date_filter": date_filter,
         "status_filter": status_filter
@@ -590,13 +589,16 @@ def view_patient(request):
     today = timezone.localtime(timezone.now()).date()
     admin_hospital = get_admin_hospital(request)
 
-    from appointments.models import Appointment
     today_patients = Appointment.objects.filter(date=today).order_by('time')
-    all_patients = Appointment.objects.all().order_by('-date')
+    all_patients_list = Appointment.objects.all().order_by('-date')
 
     if admin_hospital:
         today_patients = today_patients.filter(hospital=admin_hospital)
-        all_patients = all_patients.filter(hospital=admin_hospital)
+        all_patients_list = all_patients_list.filter(hospital=admin_hospital)
+
+    paginator = Paginator(all_patients_list, 10)
+    page_number = request.GET.get('page')
+    all_patients = paginator.get_page(page_number)
 
     context = {
         "today_patients": today_patients,

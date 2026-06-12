@@ -40,7 +40,7 @@
         <div class="date-section">
             <div class="flex items-center gap-4 mb-6">
                 <h2 class="text-sm font-black text-blue-700 bg-blue-50 px-5 py-2 rounded-2xl border border-blue-100 flex items-center gap-2">
-                    <span class="text-lg">📅</span> {{ group.grouper }} 
+                    <span class="text-md inline-flex items-center"><svg class="w-4 h-4 text-blue-600 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg></span> {{ group.grouper }} 
                 </h2>
                 <div class="flex-grow h-px bg-slate-200"></div>
                 <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest">{{ group.list|length }} Appointments</span>
@@ -95,6 +95,6 @@
             <a href="{% url 'view_appointment' %}" class="mt-6 inline-block bg-slate-100 text-slate-600 px-8 py-3 rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-slate-200 transition-all">Refresh List</a>
         </div>
     {% endfor %}
+    {% include "layouts/pagination.html" with page_obj=appointments %}
 </div>
-
 {% endblock %}

@@ -6,9 +6,9 @@ from django.conf import settings
 
 from doctors.models import Doctor
 from payments.models import Payment
-
-# Resolve appointments dynamically
-from django.apps import apps
+from appointments.models import Appointment
+from users.models import Patient
+from users.utils import is_patient_profile_complete
 
 # Setup razorpay client
 client = razorpay.Client(
@@ -19,8 +19,6 @@ client = razorpay.Client(
 def payment(request, id):
     doctor = get_object_or_404(Doctor, id=id)
     appointment_id = request.GET.get("appointment_id") or request.POST.get("appointment_id")
-
-    Appointment = apps.get_model('appointments', 'Appointment')
 
     if appointment_id:
         appointment = get_object_or_404(Appointment, id=appointment_id, user=request.user)
@@ -55,9 +53,6 @@ def successful_payment(request):
 
     doctor = get_object_or_404(Doctor, id=doctor_id)
 
-    Appointment = apps.get_model('appointments', 'Appointment')
-    Patient = apps.get_model('users', 'Patient')
-
     appointment = None
     if appointment_id and appointment_id != 'None':
         appointment = Appointment.objects.filter(
@@ -87,15 +82,13 @@ def successful_payment(request):
                 'appointment': appointment,
                 'order_id': order_id,
                 'amount': doctor.fees if doctor.fees else 500,
-                'status': True
+                'status': 'success'
             }
         )
 
     patient = Patient.objects.filter(user=request.user).first()
     messages.success(request, "Appointment booked successfully.")
     
-    # We load is_patient_profile_complete dynamically from users.utils
-    from users.utils import is_patient_profile_complete
     if not is_patient_profile_complete(patient):
         messages.warning(request, "Please complete your profile details for faster future bookings.")
     return redirect("patient_dashboard")
