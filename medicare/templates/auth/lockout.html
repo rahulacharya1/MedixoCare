@@ -1,0 +1,38 @@
+{% extends "layouts/base.html" %}
+
+{% block content %}
+<div class="min-h-screen flex items-center justify-center bg-[#f8fafc] py-12 px-4 relative overflow-hidden">
+    
+    <div class="absolute top-0 -left-4 w-72 h-72 bg-red-100 rounded-full mix-blend-multiply filter blur-3xl opacity-70 animate-blob"></div>
+    <div class="absolute bottom-0 -right-4 w-72 h-72 bg-rose-100 rounded-full mix-blend-multiply filter blur-3xl opacity-70 animate-blob animation-delay-2000"></div>
+
+    <div class="max-w-md w-full z-10">
+        <div class="bg-white/90 backdrop-blur-xl shadow-[0_20px_50px_rgba(244,_63,_94,_0.1)] rounded-3xl p-8 border border-white text-center">
+            
+            <div class="w-20 h-20 bg-rose-50 rounded-full flex items-center justify-center mx-auto mb-6 border border-rose-100">
+                <svg class="w-10 h-10 text-rose-600 animate-bounce" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 15v2m0 0v2m0-2h2m-2 0H8m13 0a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+            </div>
+
+            <h1 class="text-3xl font-extrabold pb-2 leading-tight bg-gradient-to-r from-rose-700 to-red-500 bg-clip-text text-transparent inline-block">
+                Access Temporarily Locked
+            </h1>
+            
+            <p class="text-slate-600 text-sm mt-4 leading-relaxed">
+                Too many failed login attempts have been detected from this browser or IP address.
+            </p>
+            
+            <p class="text-rose-600 text-sm mt-4 font-bold">
+                For security reasons, your access has been locked for 15 minutes.
+            </p>
+
+            <div class="mt-8">
+                <a href="{% url 'login' %}" class="inline-block bg-slate-800 hover:bg-slate-900 text-white font-bold py-3.5 px-8 rounded-2xl transition shadow-lg active:scale-95 text-sm">
+                    Back to Login
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

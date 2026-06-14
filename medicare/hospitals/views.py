@@ -16,6 +16,8 @@ from hospitals.forms import (
     AdminProfileForm,
 )
 
+# --------------------------------------
+
 def is_hospital_admin_or_superuser(user):
     if not user.is_authenticated:
         return False
@@ -24,6 +26,8 @@ def is_hospital_admin_or_superuser(user):
     return HospitalAdminProfile.objects.filter(user=user, is_active=True).exists()
 
 hospital_admin_required = user_passes_test(is_hospital_admin_or_superuser, login_url='login')
+
+# --------------------------------------
 
 def get_admin_hospital(request):
     if request.user.is_superuser:
@@ -34,11 +38,15 @@ def get_admin_hospital(request):
     ).select_related('hospital').first()
     return profile.hospital if profile else None
 
+# --------------------------------------
+
 def select_hospital(request, slug):
     hospital = get_object_or_404(Hospital, slug=slug, is_active=True)
     request.session["hospital_id"] = hospital.id
     messages.success(request, f"Hospital switched to {hospital.name}")
     return redirect("home")
+
+# --------------------------------------
 
 @hospital_admin_required
 def view_hospital(request):
@@ -50,6 +58,8 @@ def view_hospital(request):
     page_number = request.GET.get('page')
     hospitals = paginator.get_page(page_number)
     return render(request, "admin/view_hospital.html", {"hospitals": hospitals})
+
+# --------------------------------------
 
 @hospital_admin_required
 def add_hospital(request):
@@ -80,6 +90,8 @@ def add_hospital(request):
 
     return render(request, "admin/add_hospital.html")
 
+# --------------------------------------
+
 @hospital_admin_required
 def delete_hospital(request, pk):
     if not request.user.is_superuser:
@@ -99,6 +111,8 @@ def delete_hospital(request, pk):
     )
     messages.success(request, "Hospital deleted successfully")
     return redirect('view_hospital')
+
+# --------------------------------------
 
 @hospital_admin_required
 def add_hospital_admin(request):
@@ -147,6 +161,8 @@ def add_hospital_admin(request):
 
     return render(request, "admin/add_hospital_admin.html", {"hospitals": hospitals})
 
+# --------------------------------------
+
 @hospital_admin_required
 def view_hospital_admins(request):
     if not request.user.is_superuser:
@@ -158,6 +174,8 @@ def view_hospital_admins(request):
     page_number = request.GET.get('page')
     admins = paginator.get_page(page_number)
     return render(request, "admin/view_hospital_admins.html", {"admins": admins})
+
+# --------------------------------------
 
 @hospital_admin_required
 def toggle_hospital_admin_status(request, pk):
@@ -183,6 +201,8 @@ def toggle_hospital_admin_status(request, pk):
     )
     messages.success(request, f"Hospital admin {status_text} successfully")
     return redirect("view_hospital_admins")
+
+# --------------------------------------
 
 @hospital_admin_required
 def reset_hospital_admin_password(request, pk):
@@ -216,6 +236,8 @@ def reset_hospital_admin_password(request, pk):
             return redirect("reset_hospital_admin_password", pk=pk)
 
     return render(request, "admin/reset_hospital_admin_password.html", {"profile": profile})
+
+# --------------------------------------
 
 @hospital_admin_required
 def admin_profile(request):

@@ -1,22 +1,26 @@
 from django.urls import path
-from doctors.views import (
+from doctors.doctor_views import (
     specialist_doctors,
     doctor_dashboard,
     doctor_update_appointment_status,
     doctor_reschedule_appointment,
-    delete_doctor,
-    edit_doctor,
     doctor_profile,
-    add_doctor,
-    add_specialist,
-    view_specialist,
-    delete_specialist,
+    doctor_search_view,
+)
+from doctors.admin_views import (
     view_doctor,
+    add_doctor,
+    edit_doctor,
+    delete_doctor,
+    view_specialist,
+    add_specialist,
+    delete_specialist,
 )
 
 urlpatterns = [
     # --- Public ---
     path('specialists/<int:id>/', specialist_doctors, name='specialist_doctors'),
+    path('doctors/', doctor_search_view, name='doctor_search'),
     path('doctors/<slug:slug>/', doctor_profile, name='doctor_profile'),
 
     # --- Doctor dashboard ---

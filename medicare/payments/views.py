@@ -10,10 +10,14 @@ from appointments.models import Appointment
 from users.models import Patient
 from users.utils import is_patient_profile_complete
 
+# --------------------------------------
+
 # Setup razorpay client
 client = razorpay.Client(
     auth=(settings.RAZORPAY_KEY_ID, settings.RAZORPAY_KEY_SECRET)
 )
+
+# --------------------------------------
 
 @login_required(login_url='login')
 def payment(request, id):
@@ -43,6 +47,8 @@ def payment(request, id):
         "razorpay_key": settings.RAZORPAY_KEY_ID,
         "appointment_id": appointment.id if appointment else None
     })
+
+# --------------------------------------
 
 @login_required(login_url='login')
 def successful_payment(request):

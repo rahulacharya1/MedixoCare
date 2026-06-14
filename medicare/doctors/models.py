@@ -37,3 +37,18 @@ class Doctor(models.Model):
 
     def __str__(self):
         return self.name
+
+class DoctorReview(models.Model):
+    doctor = models.ForeignKey(Doctor, on_delete=models.CASCADE, related_name='reviews')
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    rating = models.PositiveIntegerField(choices=[(i, i) for i in range(1, 6)])
+    review_text = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        unique_together = ('doctor', 'user')
+
+    def __str__(self):
+        return f"{self.user.username}'s {self.rating}-star review for Dr. {self.doctor.name}"
+

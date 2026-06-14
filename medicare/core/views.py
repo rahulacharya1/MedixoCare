@@ -13,6 +13,8 @@ from doctors.models import Specialist, Doctor
 from users.models import Patient
 from core.forms import ContactForm
 
+# --------------------------------------
+
 def home(request):
     current_hospital = get_current_hospital(request)
 
@@ -35,6 +37,8 @@ def home(request):
         "current_hospital": current_hospital,
     })
 
+# --------------------------------------
+
 def about(request):
 
 
@@ -48,6 +52,8 @@ def about(request):
         "patients_count": patients_count,
     }
     return render(request, "public/about.html", context)
+
+# --------------------------------------
 
 def contact(request):
     if request.method == "POST":
@@ -88,6 +94,8 @@ def contact(request):
                     messages.error(request, error)
             
     return render(request, "public/contact.html")
+
+# --------------------------------------
 
 def robots_txt(request):
     lines = [

@@ -1,11 +1,13 @@
 from django.urls import path
-from appointments.views import (
+from appointments.patient_views import (
     book_appointment,
     get_booked_slots,
     edit_appointment,
     cancel_appointment,
     my_appointments,
     download_appointment_slip,
+)
+from appointments.admin_views import (
     dashboard,
     view_appointment,
     view_patient,

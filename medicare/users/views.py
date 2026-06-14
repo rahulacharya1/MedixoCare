@@ -27,6 +27,8 @@ from users.forms import (
     CompleteProfileForm,
 )
 
+# --------------------------------------
+
 def register_view(request):
     if request.method == "POST":
         form = PatientRegistrationForm(request.POST)
@@ -53,6 +55,8 @@ def register_view(request):
             return redirect('register')
 
     return render(request, "auth/register.html", {'next': request.GET.get('next', '')})
+
+# --------------------------------------
 
 def verify_otp_view(request):
     email = request.session.get('otp_email')
@@ -112,7 +116,7 @@ def verify_otp_view(request):
                     patient.hospital = current_hospital
                     patient.save(update_fields=["hospital"])
 
-                login(request, user)
+                login(request, user, backend='django.contrib.auth.backends.ModelBackend')
 
                 next_url = request.session.get('otp_next', '')
                 for key in ['otp_email', 'otp_code', 'otp_expiry', 'otp_next']:
@@ -138,9 +142,13 @@ def verify_otp_view(request):
 
     return render(request, "auth/verify_otp.html", {'email': email})
 
+# --------------------------------------
+
 def complete_registration_view(request):
     messages.info(request, "Email OTP now signs you in directly. Please continue with OTP login.")
     return redirect('register')
+
+# --------------------------------------
 
 def login_view(request):
     if request.method == "POST":
@@ -217,11 +225,15 @@ def login_view(request):
         "next": request.GET.get("next", ""),
     })
 
+# --------------------------------------
+
 @login_required
 def logout_view(request):
     logout(request)
     messages.success(request, "Logged out successfully")
     return redirect('home')
+
+# --------------------------------------
 
 @login_required(login_url='login')
 def patient_dashboard(request):
@@ -248,6 +260,8 @@ def patient_dashboard(request):
         "appointments": appointments,
         "profile_complete": is_patient_profile_complete(patient),
     })
+
+# --------------------------------------
 
 @login_required(login_url='login')
 def patient_profile(request):
@@ -291,6 +305,8 @@ def patient_profile(request):
         "user": request.user,
         "patient": patient,
     })
+
+# --------------------------------------
 
 @login_required(login_url='login')
 def complete_profile_view(request):

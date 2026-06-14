@@ -1,7 +1,7 @@
 from django import forms
 from django.contrib.auth.models import User
 from hospitals.models import Hospital
-from doctors.models import Specialist, Doctor
+from doctors.models import Specialist, Doctor, DoctorReview
 from core.security_utils import is_strong_password, PASSWORD_RULE_TEXT
 
 class AddDoctorForm(forms.Form):
@@ -67,3 +67,20 @@ class AddSpecialistForm(forms.ModelForm):
     class Meta:
         model = Specialist
         fields = ['name', 'icon', 'hospital']
+
+
+class DoctorReviewForm(forms.ModelForm):
+    class Meta:
+        model = DoctorReview
+        fields = ['rating', 'review_text']
+        widgets = {
+            'rating': forms.Select(choices=[(i, f"{i} Star{'s' if i > 1 else ''}") for i in range(1, 6)], attrs={
+                'class': 'w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all text-sm font-medium'
+            }),
+            'review_text': forms.Textarea(attrs={
+                'rows': 4,
+                'placeholder': 'Share your experience with this doctor...',
+                'class': 'w-full bg-slate-50 border border-slate-200 rounded-2xl px-5 py-3 text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all text-sm font-medium'
+            })
+        }
+

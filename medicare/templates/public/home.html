@@ -14,6 +14,14 @@
                     Access world-class healthcare with our top-rated medical specialists. Quality care is just a click
                     away.
                 </p>
+                <div class="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start">
+                    <a href="{% url 'doctor_search' %}" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 px-8 rounded-2xl transition shadow-lg shadow-blue-200 text-center active:scale-95">
+                        Find & Book Doctors
+                    </a>
+                    <a href="#departments" class="border border-slate-200 hover:bg-slate-50 text-slate-600 font-bold py-4 px-8 rounded-2xl transition text-center active:scale-95">
+                        Browse Specialties
+                    </a>
+                </div>
             </div>
         </div>
         <div class="hidden lg:block absolute top-0 right-0 w-1/2 h-full">
