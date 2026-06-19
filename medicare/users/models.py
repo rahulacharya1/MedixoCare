@@ -45,3 +45,30 @@ class EmailVerificationToken(models.Model):
 
     def __str__(self):
         return f"{self.user.username} - {self.token}"
+
+# --------------------------------------
+
+class PatientMedicalHistory(models.Model):
+    BLOOD_GROUP_CHOICES = (
+        ("A+", "A+"),
+        ("A-", "A-"),
+        ("B+", "B+"),
+        ("B-", "B-"),
+        ("AB+", "AB+"),
+        ("AB-", "AB-"),
+        ("O+", "O+"),
+        ("O-", "O-"),
+    )
+
+    patient = models.OneToOneField(Patient, on_delete=models.CASCADE, related_name='medical_history')
+    blood_group = models.CharField(max_length=5, choices=BLOOD_GROUP_CHOICES, blank=True, null=True)
+    allergies = models.TextField(blank=True, null=True, help_text="List any known allergies.")
+    medical_conditions = models.TextField(blank=True, null=True, help_text="List chronic or active medical conditions.")
+    past_surgeries = models.TextField(blank=True, null=True, help_text="List any past surgeries.")
+    current_medications = models.TextField(blank=True, null=True, help_text="List currently prescribed medications.")
+    family_history = models.TextField(blank=True, null=True, help_text="Detail any relevant family medical history.")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"Medical History - {self.patient.name}"

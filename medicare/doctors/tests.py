@@ -101,3 +101,89 @@ class DoctorModelAndSearchTests(TestCase):
         response_new = self.client.get(profile_url)
         self.assertEqual(response_new.context['avg_rating'], 5.0)
         self.assertContains(response_new, "Excellent consultation!")
+
+# --------------------------------------
+
+from doctors.models import DoctorAvailability
+from django.db import IntegrityError
+
+class DoctorAvailabilityTests(TestCase):
+    def setUp(self):
+        self.hospital = Hospital.objects.create(name="City Hospital A", slug="city-a")
+        self.specialist = Specialist.objects.create(name="Cardiology", hospital=self.hospital)
+        self.doctor_user = User.objects.create_user(username="doctor_user", password="Password123!", email="doctor@medixo.com")
+        self.doctor = Doctor.objects.create(
+            name="Dr. Smith",
+            hospital=self.hospital,
+            specialist=self.specialist,
+            experience=10,
+            qualification="MD Cardiology",
+            fees=800,
+            user=self.doctor_user
+        )
+        self.client.force_login(self.doctor_user)
+
+    def test_availability_model_creation(self):
+        avail = DoctorAvailability.objects.create(
+            doctor=self.doctor,
+            day_of_week=0,
+            start_time=time(10, 0),
+            end_time=time(14, 0),
+            is_available=True
+        )
+        self.assertEqual(avail.doctor, self.doctor)
+        self.assertEqual(avail.day_of_week, 0)
+        self.assertEqual(avail.start_time, time(10, 0))
+        self.assertEqual(avail.end_time, time(14, 0))
+        self.assertTrue(avail.is_available)
+        self.assertIn("Dr. Smith - Monday (10:00 - 14:00): Available", str(avail))
+
+    def test_availability_uniqueness_constraint(self):
+        DoctorAvailability.objects.create(
+            doctor=self.doctor,
+            day_of_week=1,
+            start_time=time(9, 0),
+            end_time=time(17, 0)
+        )
+        with self.assertRaises(IntegrityError):
+            DoctorAvailability.objects.create(
+                doctor=self.doctor,
+                day_of_week=1,
+                start_time=time(10, 0),
+                end_time=time(16, 0)
+            )
+
+    def test_get_availability_page(self):
+        url = reverse('doctor_availability')
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Availability Calendar")
+        self.assertContains(response, "Monday")
+
+    def test_post_availability_page_saves(self):
+        url = reverse('doctor_availability')
+        data = {
+            'is_available_0': 'on',
+            'start_time_0': '10:00',
+            'end_time_0': '14:00',
+            'is_available_1': 'off',  # Tuesday unavailable
+            'start_time_1': '09:00',
+            'end_time_1': '17:00',
+        }
+        # Add values for all 7 days to pass loop
+        for day in range(2, 7):
+            data[f'is_available_{day}'] = 'on'
+            data[f'start_time_{day}'] = '09:00'
+            data[f'end_time_{day}'] = '17:00'
+
+        response = self.client.post(url, data)
+        self.assertRedirects(response, url)
+
+        # Check in DB
+        mon_avail = DoctorAvailability.objects.get(doctor=self.doctor, day_of_week=0)
+        self.assertTrue(mon_avail.is_available)
+        self.assertEqual(mon_avail.start_time, time(10, 0))
+        self.assertEqual(mon_avail.end_time, time(14, 0))
+
+        tue_avail = DoctorAvailability.objects.get(doctor=self.doctor, day_of_week=1)
+        self.assertFalse(tue_avail.is_available)

@@ -67,6 +67,15 @@
                 <div class="h-4 w-px bg-slate-200"></div>
                 <img src="https://upload.wikimedia.org/wikipedia/commons/8/89/Razorpay_logo.svg" alt="Razorpay" class="h-3 opacity-50 grayscale hover:grayscale-0 transition cursor-help">
             </div>
+            <!-- Hidden form for secure POST handler redirection -->
+            <form id="razorpay-form" action="{% url 'successful_payment' %}" method="POST" class="hidden">
+                {% csrf_token %}
+                <input type="hidden" name="razorpay_payment_id" id="razorpay_payment_id">
+                <input type="hidden" name="razorpay_order_id" id="razorpay_order_id">
+                <input type="hidden" name="razorpay_signature" id="razorpay_signature">
+                <input type="hidden" name="doctor_id" value="{{ doctor.id }}">
+                <input type="hidden" name="appointment_id" value="{{ appointment_id }}">
+            </form>
         </div>
     </div>
 </div>
@@ -96,23 +105,11 @@ document.addEventListener("DOMContentLoaded", function () {
         description: "Doctor Appointment Fee",
 
         handler: function (response) {
-
             console.log("Payment Success Triggered");
-
-            var appointmentDate = document.getElementById("appointmentDate")?.value;
-            var appointmentTime = document.getElementById("appointmentTime")?.value;
-
-            var redirectUrl = "/successful/?payment_id="
-                + response.razorpay_payment_id
-                + "&order_id=" + response.razorpay_order_id
-                + "&doctor_id={{ doctor.id }}"
-                + "&appointment_id={{ appointment_id }}"
-                + "&date=" + encodeURIComponent(appointmentDate || "")
-                + "&time=" + encodeURIComponent(appointmentTime || "");
-
-            console.log("Redirecting to:", redirectUrl);
-
-            window.location.href = redirectUrl;
+            document.getElementById("razorpay_payment_id").value = response.razorpay_payment_id;
+            document.getElementById("razorpay_order_id").value = response.razorpay_order_id;
+            document.getElementById("razorpay_signature").value = response.razorpay_signature;
+            document.getElementById("razorpay-form").submit();
         },
 
         modal: {

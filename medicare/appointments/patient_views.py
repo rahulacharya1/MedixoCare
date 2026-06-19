@@ -23,7 +23,7 @@ from core.notifications import (
     notify_appointment_cancelled,
 )
 from hospitals.utils import get_current_hospital
-from doctors.models import Doctor
+from doctors.models import Doctor, DoctorAvailability
 from users.models import Patient
 from appointments.models import Appointment
 from appointments.forms import BookAppointmentForm, EditAppointmentForm
@@ -88,7 +88,10 @@ def book_appointment(request, slug):
                 order = client.order.create({
                     "amount": amount_in_paise,
                     "currency": "INR",
-                    "payment_capture": 1
+                    "payment_capture": 1,
+                    "notes": {
+                        "appointment_id": appointment.id
+                    }
                 })
 
                 return JsonResponse({
@@ -151,12 +154,42 @@ def get_booked_slots(request):
     current_appointment_id = request.GET.get("appointment_id")
 
     if not doctor_id or not date_str:
-        return JsonResponse({"success": False, "booked_slots": []})
+        return JsonResponse({"success": False, "booked_slots": [], "available_slots": []})
 
     try:
         selected_date = datetime.strptime(date_str, "%Y-%m-%d").date()
     except ValueError:
-        return JsonResponse({"success": False, "booked_slots": []})
+        return JsonResponse({"success": False, "booked_slots": [], "available_slots": []})
+
+    doctor = get_object_or_404(Doctor, id=doctor_id)
+    day_num = selected_date.weekday()
+
+    # Query DoctorAvailability database
+    avail = DoctorAvailability.objects.filter(doctor=doctor, day_of_week=day_num).first()
+
+    if avail:
+        if not avail.is_available:
+            available_slots = []
+        else:
+            available_slots = []
+            start_dt = datetime.combine(selected_date, avail.start_time)
+            end_dt = datetime.combine(selected_date, avail.end_time)
+            temp_dt = start_dt
+            while temp_dt < end_dt:
+                available_slots.append(temp_dt.time().strftime("%H:%M"))
+                temp_dt += timedelta(minutes=30)
+    else:
+        # Fallback default: Monday-Saturday (0-5) available 9:00 to 17:00. Sunday (6) is unavailable.
+        if day_num == 6:
+            available_slots = []
+        else:
+            available_slots = []
+            start_dt = datetime.combine(selected_date, time(9, 0))
+            end_dt = datetime.combine(selected_date, time(17, 0))
+            temp_dt = start_dt
+            while temp_dt < end_dt:
+                available_slots.append(temp_dt.time().strftime("%H:%M"))
+                temp_dt += timedelta(minutes=30)
 
     booked_qs = Appointment.objects.filter(
         doctor_id=doctor_id,
@@ -167,7 +200,11 @@ def get_booked_slots(request):
         booked_qs = booked_qs.exclude(id=current_appointment_id)
 
     booked_slots = [a.time.strftime("%H:%M") for a in booked_qs]
-    return JsonResponse({"success": True, "booked_slots": booked_slots})
+    return JsonResponse({
+        "success": True,
+        "booked_slots": booked_slots,
+        "available_slots": available_slots
+    })
 
 # --------------------------------------
 
@@ -406,3 +443,65 @@ def download_appointment_slip(request, id):
     response = HttpResponse(buffer.getvalue(), content_type="application/pdf")
     response["Content-Disposition"] = f'attachment; filename="appointment-slip-{appointment.id}.pdf"'
     return response
+
+# --------------------------------------
+
+@login_required(login_url='login')
+def upload_document(request, id):
+    appointment = get_object_or_404(Appointment, id=id)
+
+    # Check permission: patient, doctor, or staff admin
+    is_patient = appointment.user == request.user
+    is_doctor = appointment.doctor.user == request.user if appointment.doctor and appointment.doctor.user else False
+    is_admin = request.user.is_staff or request.user.is_superuser
+
+    if not (is_patient or is_doctor or is_admin):
+        messages.error(request, "Permission denied.")
+        return redirect('home')
+
+    if request.method == "POST":
+        doc_file = request.FILES.get('file')
+        doc_type = request.POST.get('document_type', 'Other')
+        doc_name = request.POST.get('name', '').strip()
+
+        if not doc_file:
+            messages.error(request, "Please select a file to upload.")
+        else:
+            if not doc_name:
+                doc_name = doc_file.name
+
+            from appointments.models import MedicalDocument
+            MedicalDocument.objects.create(
+                appointment=appointment,
+                uploaded_by=request.user,
+                file=doc_file,
+                document_type=doc_type,
+                name=doc_name
+            )
+            messages.success(request, "Document uploaded successfully.")
+
+    # Redirect back to referring page
+    referer = request.META.get('HTTP_REFERER')
+    if referer:
+        return redirect(referer)
+    return redirect('patient_dashboard')
+
+# --------------------------------------
+
+@login_required(login_url='login')
+def delete_document(request, id):
+    from appointments.models import MedicalDocument
+    doc = get_object_or_404(MedicalDocument, id=id)
+
+    # Check permission: uploader or admin
+    if doc.uploaded_by == request.user or request.user.is_staff or request.user.is_superuser:
+        doc.file.delete()  # Deletes file from storage
+        doc.delete()      # Deletes database entry
+        messages.success(request, "Document deleted successfully.")
+    else:
+        messages.error(request, "Permission denied.")
+
+    referer = request.META.get('HTTP_REFERER')
+    if referer:
+        return redirect(referer)
+    return redirect('patient_dashboard')

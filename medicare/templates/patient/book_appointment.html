@@ -88,44 +88,51 @@ function generateSlots() {
     fetch(`{% url 'booked_slots' %}?${query.toString()}`)
         .then(response => response.json())
         .then(data => {
+            const availableSlots = data.success ? data.available_slots : [];
             const bookedSlots = data.success ? data.booked_slots : [];
             const now = new Date();
             const isToday = (selectedDate === todayStr);
             slotGrid.innerHTML = '';
 
-            for (let hour = 9; hour < 17; hour++) {
-                [0, 30].forEach(min => {
-                    const slotTime = new Date();
-                    slotTime.setHours(hour, min, 0, 0);
-
-                    const timeVal = `${String(hour).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
-                    const ampm = hour >= 12 ? 'PM' : 'AM';
-                    const displayHour = hour % 12 || 12;
-                    const timeDisplay = `${displayHour}:${String(min).padStart(2, '0')} ${ampm}`;
-                    const isPast = isToday && (slotTime <= now);
-                    const isBooked = bookedSlots.includes(timeVal);
-
-                    const btn = document.createElement('div');
-                    btn.innerText = timeDisplay;
-
-                    if (isPast || isBooked) {
-                        btn.className = "p-3 text-center text-xs bg-gray-100 text-gray-400 rounded-lg border border-gray-200 cursor-not-allowed";
-                    } else {
-                        btn.className = "p-3 text-center text-xs bg-white border border-blue-200 text-blue-700 rounded-lg cursor-pointer hover:bg-blue-50 transition-all slot-item";
-                        
-                        if (hiddenTimeInput.value === timeVal) {
-                            btn.classList.add('bg-blue-600', 'text-white', 'border-blue-600');
-                        }
-
-                        btn.onclick = function() {
-                            document.querySelectorAll('.slot-item').forEach(el => el.classList.remove('bg-blue-600', 'text-white', 'border-blue-600'));
-                            btn.classList.add('bg-blue-600', 'text-white', 'border-blue-600');
-                            hiddenTimeInput.value = timeVal;
-                        };
-                    }
-                    slotGrid.appendChild(btn);
-                });
+            if (availableSlots.length === 0) {
+                slotGrid.innerHTML = '<p class="col-span-full text-rose-500 text-sm italic">The doctor is not available on this day.</p>';
+                return;
             }
+
+            availableSlots.forEach(timeVal => {
+                const parts = timeVal.split(':');
+                const hour = parseInt(parts[0]);
+                const min = parseInt(parts[1]);
+
+                const slotTime = new Date();
+                slotTime.setHours(hour, min, 0, 0);
+
+                const ampm = hour >= 12 ? 'PM' : 'AM';
+                const displayHour = hour % 12 || 12;
+                const timeDisplay = `${displayHour}:${String(min).padStart(2, '0')} ${ampm}`;
+                const isPast = isToday && (slotTime <= now);
+                const isBooked = bookedSlots.includes(timeVal);
+
+                const btn = document.createElement('div');
+                btn.innerText = timeDisplay;
+
+                if (isPast || isBooked) {
+                    btn.className = "p-3 text-center text-xs bg-gray-100 text-gray-400 rounded-lg border border-gray-200 cursor-not-allowed";
+                } else {
+                    btn.className = "p-3 text-center text-xs bg-white border border-blue-200 text-blue-700 rounded-lg cursor-pointer hover:bg-blue-50 transition-all slot-item";
+                    
+                    if (hiddenTimeInput.value === timeVal) {
+                        btn.classList.add('bg-blue-600', 'text-white', 'border-blue-600');
+                    }
+
+                    btn.onclick = function() {
+                        document.querySelectorAll('.slot-item').forEach(el => el.classList.remove('bg-blue-600', 'text-white', 'border-blue-600'));
+                        btn.classList.add('bg-blue-600', 'text-white', 'border-blue-600');
+                        hiddenTimeInput.value = timeVal;
+                    };
+                }
+                slotGrid.appendChild(btn);
+            });
 
             const selectedSlotExists = [...document.querySelectorAll('.slot-item')].some(el => {
                 return el.classList.contains('bg-blue-600');

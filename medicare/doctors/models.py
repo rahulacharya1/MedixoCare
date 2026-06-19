@@ -52,3 +52,31 @@ class DoctorReview(models.Model):
     def __str__(self):
         return f"{self.user.username}'s {self.rating}-star review for Dr. {self.doctor.name}"
 
+# --------------------------------------
+
+class DoctorAvailability(models.Model):
+    DAY_CHOICES = (
+        (0, "Monday"),
+        (1, "Tuesday"),
+        (2, "Wednesday"),
+        (3, "Thursday"),
+        (4, "Friday"),
+        (5, "Saturday"),
+        (6, "Sunday"),
+    )
+
+    doctor = models.ForeignKey(Doctor, on_delete=models.CASCADE, related_name='availabilities')
+    day_of_week = models.IntegerField(choices=DAY_CHOICES)
+    start_time = models.TimeField(default="09:00")
+    end_time = models.TimeField(default="17:00")
+    is_available = models.BooleanField(default=True)
+
+    class Meta:
+        unique_together = ('doctor', 'day_of_week')
+        ordering = ['day_of_week']
+
+    def __str__(self):
+        day_name = dict(self.DAY_CHOICES).get(self.day_of_week, str(self.day_of_week))
+        status = "Available" if self.is_available else "Unavailable"
+        return f"{self.doctor.name} - {day_name} ({self.start_time.strftime('%H:%M')} - {self.end_time.strftime('%H:%M')}): {status}"
+

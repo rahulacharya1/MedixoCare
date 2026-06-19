@@ -13,10 +13,88 @@ from core.notifications import (
 )
 from hospitals.utils import get_current_hospital
 from hospitals.models import Hospital
-from doctors.models import Specialist, Doctor, DoctorReview
+from doctors.models import Specialist, Doctor, DoctorReview, DoctorAvailability
+from datetime import datetime, time
 from doctors.forms import DoctorReviewForm
 from appointments.models import Appointment
 from appointments.forms import RescheduleForm
+
+# --------------------------------------
+
+@login_required(login_url='login')
+def doctor_availability(request):
+    doctor = Doctor.objects.filter(user=request.user).first()
+    if not doctor:
+        messages.error(request, "Doctor profile not found.")
+        return redirect('home')
+
+    DAY_CHOICES = (
+        (0, "Monday"),
+        (1, "Tuesday"),
+        (2, "Wednesday"),
+        (3, "Thursday"),
+        (4, "Friday"),
+        (5, "Saturday"),
+        (6, "Sunday"),
+    )
+
+    if request.method == "POST":
+        for day_num, day_name in DAY_CHOICES:
+            is_avail = request.POST.get(f"is_available_{day_num}") == "on"
+            start_str = request.POST.get(f"start_time_{day_num}", "09:00")
+            end_str = request.POST.get(f"end_time_{day_num}", "17:00")
+
+            try:
+                start_time = datetime.strptime(start_str, "%H:%M").time()
+                end_time = datetime.strptime(end_str, "%H:%M").time()
+            except ValueError:
+                start_time = time(9, 0)
+                end_time = time(17, 0)
+
+            # Update or create weekly availability settings
+            DoctorAvailability.objects.update_or_create(
+                doctor=doctor,
+                day_of_week=day_num,
+                defaults={
+                    'start_time': start_time,
+                    'end_time': end_time,
+                    'is_available': is_avail
+                }
+            )
+
+        messages.success(request, "Availability schedule updated successfully.")
+        return redirect('doctor_availability')
+
+    # For GET requests, prepopulate or default to 9 AM - 5 PM
+    schedule = {}
+    for day_num, day_name in DAY_CHOICES:
+        avail = DoctorAvailability.objects.filter(doctor=doctor, day_of_week=day_num).first()
+        if avail:
+            schedule[day_num] = {
+                'day_name': day_name,
+                'is_available': avail.is_available,
+                'start_time': avail.start_time.strftime("%H:%M"),
+                'end_time': avail.end_time.strftime("%H:%M")
+            }
+        else:
+            schedule[day_num] = {
+                'day_name': day_name,
+                'is_available': day_num != 6,  # Default Sunday as unavailable
+                'start_time': "09:00",
+                'end_time': "17:00"
+            }
+
+    # Generate 30-minute interval choices for start and end times
+    time_choices = []
+    for h in range(24):
+        for m in [0, 30]:
+            time_choices.append(f"{h:02d}:{m:02d}")
+
+    return render(request, 'doctor/doctor_availability.html', {
+        'doctor': doctor,
+        'schedule': schedule.values(),
+        'time_choices': time_choices,
+    })
 
 # --------------------------------------
 

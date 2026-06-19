@@ -68,6 +68,14 @@
                         View List
                     </a>
                 </div>
+
+                <div class="bg-gradient-to-tr from-cyan-600 to-blue-600 rounded-[2.5rem] p-8 text-white shadow-xl shadow-cyan-200">
+                    <h4 class="text-xs font-black uppercase tracking-widest opacity-70 mb-4">Availability</h4>
+                    <p class="text-2xl font-black mb-6">Consultation Schedule</p>
+                    <a href="{% url 'doctor_availability' %}" class="block text-center bg-white text-cyan-600 py-3 rounded-xl font-black text-xs uppercase tracking-widest hover:bg-slate-50 transition-all">
+                        Manage Calendar
+                    </a>
+                </div>
                 
                 <div class="bg-white rounded-[2.5rem] p-8 border border-slate-100 shadow-xl shadow-slate-200/50">
                     <p class="text-[10px] font-black text-slate-400 uppercase mb-2">Unique Slug</p>
@@ -121,6 +129,49 @@
                             {% if appointment.status != 'Cancelled' and appointment.status != 'Completed' %}
                             <a href="{% url 'doctor_reschedule_appointment' id=appointment.id %}" class="px-3 py-1.5 rounded-lg text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-100 hover:bg-amber-100 transition">Reschedule</a>
                             {% endif %}
+                    </div>
+
+                    <!-- Medical Documents Section -->
+                    <div class="mt-4 border-t border-slate-200/60 pt-4">
+                        <p class="text-[10px] font-black text-slate-400 uppercase mb-2">Attachments & Prescriptions</p>
+                        
+                        {% if appointment.documents.all %}
+                        <div class="space-y-2 mb-3">
+                            {% for doc in appointment.documents.all %}
+                            <div class="flex items-center justify-between p-2.5 bg-white rounded-xl border border-slate-100 text-xs">
+                                <div>
+                                    <p class="font-bold text-slate-800">{{ doc.name }}</p>
+                                    <p class="text-[9px] text-slate-400 font-bold uppercase">{{ doc.document_type }} &bull; By {{ doc.uploaded_by.username }}</p>
+                                </div>
+                                <div class="flex items-center gap-3">
+                                    <a href="{{ doc.file.url }}" target="_blank" class="text-blue-600 font-black hover:underline">Download</a>
+                                    {% if doc.uploaded_by == user %}
+                                    <form method="post" action="{% url 'delete_document' id=doc.id %}" onsubmit="return confirm('Delete this file?');" class="inline">
+                                        {% csrf_token %}
+                                        <button type="submit" class="text-rose-600 font-black hover:underline">Delete</button>
+                                    </form>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        {% else %}
+                        <p class="text-slate-400 text-[10px] italic mb-3">No documents attached.</p>
+                        {% endif %}
+
+                        <!-- Doctor Upload Form -->
+                        <form method="POST" action="{% url 'upload_document' id=appointment.id %}" enctype="multipart/form-data" class="flex flex-wrap items-center gap-2 bg-slate-100/50 p-3 rounded-xl border border-slate-200/40">
+                            {% csrf_token %}
+                            <div class="flex-1 min-w-[150px]">
+                                <input type="file" name="file" required class="block w-full text-[10px] text-slate-500 file:mr-2 file:py-1 file:px-2 file:rounded-lg file:border-0 file:text-[10px] file:font-semibold file:bg-slate-200 file:text-slate-700 hover:file:bg-slate-300">
+                            </div>
+                            <select name="document_type" class="bg-white border border-slate-200 px-2 py-1 rounded-lg text-[10px] font-bold text-slate-700 outline-none">
+                                <option value="Prescription">Prescription</option>
+                                <option value="Lab Report">Lab Report</option>
+                                <option value="Other">Other Document</option>
+                            </select>
+                            <button type="submit" class="bg-blue-600 text-white px-3 py-1.5 rounded-lg text-[10px] font-bold hover:bg-blue-700 transition">Upload File</button>
+                        </form>
                     </div>
                 </div>
                 {% empty %}

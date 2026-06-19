@@ -5,11 +5,29 @@ from appointments.models import Appointment
 from users.utils import is_valid_indian_phone
 
 def validate_slot(doctor, selected_date, selected_time, exclude_id=None):
-    # 1. Clinic hours: 9:00 AM to 5:00 PM
-    start_limit = time(9, 0)
-    end_limit = time(17, 0)
-    if not (start_limit <= selected_time < end_limit):
-        raise forms.ValidationError("The clinic is open from 9:00 AM to 5:00 PM only.")
+    # 1. Day & hours check based on DoctorAvailability calendar
+    from doctors.models import DoctorAvailability
+    day_num = selected_date.weekday()
+    
+    avail = DoctorAvailability.objects.filter(doctor=doctor, day_of_week=day_num).first()
+    
+    if avail:
+        if not avail.is_available:
+            raise forms.ValidationError("The doctor is not available on this day of the week.")
+        start_limit = avail.start_time
+        end_limit = avail.end_time
+        if not (start_limit <= selected_time < end_limit):
+            raise forms.ValidationError(
+                f"The doctor is only available from {start_limit.strftime('%I:%M %p')} to {end_limit.strftime('%I:%M %p')} on this day."
+            )
+    else:
+        # Fallback default: Monday-Saturday (0-5) open 9:00 AM to 5:00 PM. Sunday (6) closed.
+        if day_num == 6:
+            raise forms.ValidationError("The clinic is closed on Sundays.")
+        start_limit = time(9, 0)
+        end_limit = time(17, 0)
+        if not (start_limit <= selected_time < end_limit):
+            raise forms.ValidationError("The clinic is open from 9:00 AM to 5:00 PM only.")
 
     # 2. Only 30-minute slots
     if selected_time.minute not in [0, 30]:

@@ -33,3 +33,25 @@ class Appointment(models.Model):
 
     def __str__(self):
         return f"{self.name} - {self.doctor.name}"
+
+# --------------------------------------
+
+class MedicalDocument(models.Model):
+    TYPE_CHOICES = (
+        ("Prescription", "Prescription"),
+        ("Lab Report", "Lab Report"),
+        ("Other", "Other")
+    )
+
+    appointment = models.ForeignKey(Appointment, on_delete=models.CASCADE, related_name='documents')
+    uploaded_by = models.ForeignKey(User, on_delete=models.CASCADE)
+    file = models.FileField(upload_to='appointment_documents/')
+    document_type = models.CharField(max_length=20, choices=TYPE_CHOICES, default='Other')
+    name = models.CharField(max_length=255)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.name} ({self.document_type})"

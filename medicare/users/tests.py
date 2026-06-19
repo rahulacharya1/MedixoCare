@@ -115,3 +115,49 @@ class UsersAuthTests(TestCase):
         self.assertEqual(patient.name, 'Updated Patient Two')
         self.assertEqual(patient.phone, '9876543210')
         self.assertEqual(patient.age, 30)
+
+# --------------------------------------
+
+from users.models import PatientMedicalHistory
+from django.db import IntegrityError
+
+class PatientMedicalHistoryTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(username="patient_med", password="Password123!", email="patient_med@medixo.com")
+        self.patient = Patient.objects.create(
+            user=self.user,
+            name="Med History Patient",
+            email="patient_med@medixo.com"
+        )
+
+    def test_medical_history_creation(self):
+        medical_history = PatientMedicalHistory.objects.create(
+            patient=self.patient,
+            blood_group="O+",
+            allergies="Penicillin",
+            medical_conditions="Asthma",
+            past_surgeries="Appendectomy",
+            current_medications="Albuterol inhaler",
+            family_history="Father has high blood pressure"
+        )
+
+        self.assertEqual(medical_history.patient, self.patient)
+        self.assertEqual(medical_history.blood_group, "O+")
+        self.assertEqual(medical_history.allergies, "Penicillin")
+        self.assertEqual(medical_history.medical_conditions, "Asthma")
+        self.assertEqual(medical_history.past_surgeries, "Appendectomy")
+        self.assertEqual(medical_history.current_medications, "Albuterol inhaler")
+        self.assertEqual(medical_history.family_history, "Father has high blood pressure")
+        self.assertEqual(str(medical_history), "Medical History - Med History Patient")
+
+    def test_one_to_one_constraint(self):
+        PatientMedicalHistory.objects.create(
+            patient=self.patient,
+            blood_group="A+"
+        )
+        # Attempt to create a second medical history for the same patient
+        with self.assertRaises(IntegrityError):
+            PatientMedicalHistory.objects.create(
+                patient=self.patient,
+                blood_group="B-"
+            )
