@@ -1,121 +1,155 @@
 # MedixoCare 🏥
 
-MedixoCare is a premium, multi-tenant healthcare administration and appointment scheduling platform designed to bridge patients, doctors, and hospital administrators. It features dynamic scheduling constraints, automated email notifications, payment gateway integration, and high-fidelity analytics dashboard panels.
+MedixoCare is a premium, multi-tenant healthcare administration and appointment scheduling platform designed to bridge patients, doctors, and hospital administrators. 
+
+Originally built as a monolithic Django application, the platform has been refactored into a modern, decoupled architecture:
+1. **DRF Backend API**: A robust Django Rest Framework service exposing REST APIs, token authentication, automated slot-booking logic, and PDF receipt generators.
+2. **React Frontend SPA**: A fast, premium single-page application built using React, Vite, and native Tailwind CSS (v4) with a clean, high-fidelity light theme.
 
 ---
 
-## 🌟 Key Features
+## 📂 Architecture & Directory Structure
 
-### 👥 User Roles & Access Control
-- **Patients**: OTP-based authentication (password-less sign-in), customizable dashboard, appointment history, profile completion tracker, and PDF slip downloads.
-- **Hospital Administrators**: Full dashboard access, manage hospital configurations, add/remove doctors, manage specialists, view active/cancelled appointments, and monitor hospital analytics.
-- **Super Administrators**: Manage all hospitals, manage hospital admins, assign roles, and view aggregate platform-wide analytics/revenue.
-- **Doctors**: Manage dashboards, check upcoming schedules, confirm/cancel, and reschedule appointment slots.
-
-### 📅 Advanced Appointment Scheduling
-- Conflict-preventing slot selector with 30-minute block increments.
-- Clinic operation enforcement (e.g., restricting slots between 9:00 AM and 5:00 PM).
-- Automatic restriction of past times and dates.
-- Clean PDF slip generation for patient offline carry-in.
-
-### 💳 Payment Gateway Integration
-- Secure transaction flow powered by **Razorpay API**.
-- Seamless fallback handling for offline/pending payments if the gateway connection is interrupted.
-
-### 🛡️ Django Security & Code Quality
-- **Django Forms & ModelForms**: Structured server-side input verification replacing raw request parsing.
-- **Security Protections**: Login lockout system (throttles brute force requests), secure password strength verification rules, and SQL injection prevention via ORM.
-- **Activity Log Audit Trail**: Actor actions are recorded to audit trails dynamically.
+```text
+MedixoCare/
+├── backend/                  # Django Rest Framework (DRF) Project
+│   ├── appointments/         # Patient bookings, slips, documents, & admin summaries
+│   ├── config/               # Settings, routing configurations, and WSGI/ASGI entrypoints
+│   ├── core/                 # Shared utilities, audits, and middleware
+│   ├── doctors/              # Profiles, slots availability, and review endpoints
+│   ├── hospitals/            # Hospital details and specialist categorization
+│   ├── payments/             # Razorpay gateway integrations
+│   ├── users/                # Custom User profiles, OTP login flow, and authentication
+│   ├── requirements.txt      # Python package dependencies
+│   └── manage.py             # Django management script
+│
+├── frontend/                 # React Single Page Application (SPA)
+│   ├── public/               # Static assets
+│   ├── src/                  # React source files
+│   │   ├── components/       # Common UI elements (Navbar, Footer, ProtectedRoute)
+│   │   ├── context/          # Authentication and shared global contexts
+│   │   ├── pages/            # Application pages (Home, Login, Dashboards, Profiles)
+│   │   ├── App.jsx           # Main routing & application wrapper
+│   │   ├── index.css         # Tailwind directives & custom CSS masks
+│   │   └── main.jsx          # Vite client entrypoint
+│   ├── package.json          # Node package manifest
+│   └── vite.config.js        # Vite configurations (dev server proxy mappings)
+│
+├── .gitignore                # Global workspace gitignore (built assets, envs, node_modules)
+└── README.md                 # Project documentation
+```
 
 ---
 
 ## 🛠️ Tech Stack
 
-- **Backend**: Django 5.x / Python 3.12+
-- **Frontend**: HTML5, Vanilla CSS (harmonious slate/cyan palette, clean typography, responsive layouts)
-- **Database**: SQLite (Development) / Prepared for PostgreSQL (Production)
-- **Third-Party APIs**: Razorpay, Django SMTP Mail Server, ReportLab (PDF Generation)
+### Backend API
+- **Web Framework**: Django 6.0.4 & Django Rest Framework (DRF) 3.15.2
+- **Database**: SQLite (Development) / PostgreSQL-ready (Production)
+- **Background Tasks**: Celery & Redis (notification queuing, reports)
+- **Security**: Django Axes (lockout protections), secure OTP auth
+- **APIs & PDF Generation**: Razorpay, ReportLab, Django SMTP
 
----
-
-## 📂 Codebase Architecture
-
-```text
-medicare/
-├── appointments/  # Appointment slots, booking views, and slip downloads
-├── core/          # Notifications, audit log middleware, and shared assets
-├── doctors/       # Doctor dashboard, specialists directory, and profile views
-├── hospitals/     # Hospital configurations and admin management
-├── medicare/      # Project settings, settings environments, and global URLs
-├── payments/      # Razorpay payment checkout logic
-├── templates/     # UI layouts (public, auth, patient, doctor, admin views)
-└── users/         # Patient registration, OTP flow, and logins
-```
+### Frontend SPA
+- **Tooling & Build**: Vite + React 18
+- **Styling**: Tailwind CSS (v4) (custom slate/blue/light-mode theme with premium micro-interactions)
+- **Routing & State**: React Router DOM (v6), Custom Context Provider
+- **Client**: Axios (pre-configured relative paths with cookies)
 
 ---
 
 ## 🚀 Getting Started
 
-### Prerequisites
-- Python 3.12 or higher
-- Git
+### 1. Backend Setup (DRF API)
 
-### Installation
+#### Prerequisites
+- Python 3.12 or higher installed on your local machine.
 
-1. **Clone the Repository**
+#### Installation
+1. **Navigate to the Backend directory**:
    ```bash
-   git clone https://github.com/<your-username>/MedixoCare.git
-   cd MedixoCare
+   cd backend
    ```
 
-2. **Setup Virtual Environment**
+2. **Create and Activate a Virtual Environment**:
    ```bash
    python -m venv .venv
+   
    # On Windows:
    .venv\Scripts\activate
+   
    # On macOS/Linux:
    source .venv/bin/activate
    ```
 
-3. **Install Dependencies**
+3. **Install Dependencies**:
    ```bash
    pip install -r requirements.txt
    ```
 
-4. **Configure Environment Variables**
-   Create a `.env` file in the root directory and configure the following variables:
+4. **Configure Environment Variables**:
+   Create a `.env` file inside the `backend/` directory:
    ```env
    SECRET_KEY=your-django-secret-key
    DEBUG=True
-   
-   # Database (if utilizing postgres in development, defaults to sqlite3)
-   # DB_NAME=medixocare
-   # DB_USER=postgres
    
    # Razorpay Credentials
    RAZORPAY_KEY_ID=rzp_test_...
    RAZORPAY_KEY_SECRET=your_razorpay_secret
    
-   # Email Configurations (Gmail SMTP example)
+   # Email Configurations (SMTP example)
    EMAIL_HOST=smtp.gmail.com
    EMAIL_PORT=587
    EMAIL_HOST_USER=support.medixocare@gmail.com
    EMAIL_HOST_PASSWORD=your-app-password
    ```
 
-5. **Run Migrations & Run Server**
+5. **Run Migrations and Start Server**:
    ```bash
-   cd medicare
    python manage.py migrate
    python manage.py runserver
    ```
-   Open your browser and navigate to `http://127.0.0.1:8000`.
+   The backend API will now be running on `http://127.0.0.1:8000`.
 
 ---
 
-## 🤝 Contributing
-1. Fork the Project.
-2. Create your Feature Branch (`git checkout -b feature/AmazingFeature`).
-3. Commit your Changes (`git commit -m 'Add some AmazingFeature'`).
-4. Push to the Branch (`git push origin feature/AmazingFeature`).
-5. Open a Pull Request.
+### 2. Frontend Setup (React SPA)
+
+#### Prerequisites
+- Node.js (v18 or higher) and npm installed.
+
+#### Installation
+1. **Navigate to the Frontend directory**:
+   ```bash
+   cd ../frontend
+   ```
+
+2. **Install Dependencies**:
+   ```bash
+   npm install
+   ```
+
+3. **Start Development Server**:
+   ```bash
+   npm run dev
+   ```
+   The React SPA will launch on `http://localhost:5173`. 
+   
+> [!NOTE]
+> Vite is pre-configured to proxy `/api` requests to the DRF API running at `http://127.0.0.1:8000/api`. Ensure the Django backend is running simultaneously.
+
+---
+
+## 👥 Roles & Workflows
+
+- **Patients**: Sign in passwordlessly via email-based OTPs, view and complete profiles, browse specialist categories, filter doctors, book appointments via an overlay **Razorpay Checkout modal**, manage histories, and download printable confirmation PDFs.
+- **Doctors**: Check upcoming patients schedules, customize availability calendar slots, cancel/reschedule active bookings, and maintain credentials profiles.
+- **Hospital Administrators**: Edit hospital meta details, manage rosters of clinics, control onboarding of specialists, and review analytics.
+- **Super Administrators**: Aggregate platform metrics dashboards, monitor platform activity logs, and edit global hospital profiles.
+
+---
+
+## 🛡️ Security Features
+- **Brute Force Defense**: Django Axes limits repeated authentication requests for security enforcement.
+- **Auditing Logs**: Dynamic signal capturing logs important CRUD state actions directly to db history records.
+- **Cross-Origin Protections**: Pre-configured CORS policies inside `backend/config/settings.py` mapping directly to the Vite frontend hostname.
