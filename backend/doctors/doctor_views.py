@@ -314,7 +314,7 @@ class DoctorUpdateAppointmentStatusAPIView(APIView):
         if not doctor:
             return Response({"detail": "Doctor profile not found."}, status=status.HTTP_404_NOT_FOUND)
 
-        allowed_statuses = {"Confirmed", "Cancelled", "Pending"}
+        allowed_statuses = {"Confirmed", "Cancelled", "Pending", "Completed"}
         if status_param not in allowed_statuses:
             return Response({"detail": "Invalid status."}, status=status.HTTP_400_BAD_REQUEST)
 

@@ -1,18 +1,21 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
+import { useAuth } from '../../context/AuthContext';
 import { 
-  Calendar, Clock, User, FileText, Upload, Trash2, CheckCircle2, XCircle, Sliders, FileUp
+  Calendar, Clock, User, AlertTriangle, FileText, Upload, Trash2, CheckCircle2, XCircle, RefreshCw, FileUp
 } from 'lucide-react';
 
-export default function DoctorDashboard() {
-  const [doctor, setDoctor] = useState(null);
+export default function PatientDashboard() {
+  const { user } = useAuth();
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
-
-  // Prescription upload state
+  const [errorMsg, setErrorMsg] = useState('');
+  
+  // File upload state
   const [uploadingId, setUploadingId] = useState(null);
   const [selectedFile, setSelectedFile] = useState(null);
+  const [docType, setDocType] = useState('Lab Report');
   const [docName, setDocName] = useState('');
 
   // Reschedule state
@@ -22,38 +25,37 @@ export default function DoctorDashboard() {
   const [availableSlots, setAvailableSlots] = useState([]);
   const [bookedSlots, setBookedSlots] = useState([]);
 
-  const fetchDashboardData = async () => {
+  const fetchAppointments = async () => {
     try {
-      const response = await axios.get('/api/doctors/doctor/dashboard/');
+      const response = await axios.get('/api/appointments/mine/');
       if (response.data.results) {
-        setDoctor(response.data.results.doctor);
-        setAppointments(response.data.results.appointments);
+        setAppointments(response.data.results);
       } else {
-        setDoctor(response.data.doctor);
-        setAppointments(response.data.appointments);
+        setAppointments(response.data);
       }
-    } catch (e) {
-      console.error(e);
+    } catch (error) {
+      console.error("Error fetching appointments:", error);
+      setErrorMsg("Failed to load appointments.");
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchDashboardData();
+    fetchAppointments();
   }, []);
 
-  const handleStatusUpdate = async (appointmentId, statusValue) => {
-    if (!window.confirm(`Are you sure you want to mark this appointment as ${statusValue}?`)) return;
+  const handleCancel = async (id) => {
+    if (!window.confirm("Are you sure you want to cancel this appointment?")) return;
     try {
-      await axios.post(`/api/doctors/doctor/appointments/${appointmentId}/status/${statusValue}/`);
-      fetchDashboardData();
+      await axios.post(`/api/appointments/${id}/cancel/`);
+      fetchAppointments();
     } catch (err) {
-      alert(err.response?.data?.detail || "Status update failed.");
+      alert(err.response?.data?.detail || "Cancel failed.");
     }
   };
 
-  const handlePrescriptionSubmit = async (e, appointmentId) => {
+  const handleUploadSubmit = async (e, appointmentId) => {
     e.preventDefault();
     if (!selectedFile) {
       alert("Please select a file.");
@@ -61,8 +63,8 @@ export default function DoctorDashboard() {
     }
     const formData = new FormData();
     formData.append('file', selectedFile);
-    formData.append('document_type', 'Prescription');
-    formData.append('name', docName || 'Digital Prescription');
+    formData.append('document_type', docType);
+    formData.append('name', docName || selectedFile.name);
 
     try {
       await axios.post(`/api/appointments/${appointmentId}/upload-document/`, formData, {
@@ -71,17 +73,17 @@ export default function DoctorDashboard() {
       setSelectedFile(null);
       setDocName('');
       setUploadingId(null);
-      fetchDashboardData();
+      fetchAppointments();
     } catch (err) {
-      alert(err.response?.data?.detail || "Prescription upload failed.");
+      alert(err.response?.data?.detail || "Upload failed.");
     }
   };
 
   const handleDeleteDocument = async (docId) => {
-    if (!window.confirm("Are you sure you want to delete this prescription/document?")) return;
+    if (!window.confirm("Are you sure you want to delete this document?")) return;
     try {
       await axios.delete(`/api/appointments/document/${docId}/delete/`);
-      fetchDashboardData();
+      fetchAppointments();
     } catch (err) {
       alert(err.response?.data?.detail || "Delete failed.");
     }
@@ -102,14 +104,14 @@ export default function DoctorDashboard() {
     e.preventDefault();
     if (!newDate || !newTime) return;
     try {
-      await axios.post(`/api/doctors/doctor/appointments/${id}/reschedule/`, {
+      await axios.put(`/api/appointments/${id}/edit/`, {
         date: newDate,
         time: newTime
       });
       setReschedulingId(null);
       setNewDate('');
       setNewTime('');
-      fetchDashboardData();
+      fetchAppointments();
     } catch (err) {
       alert(err.response?.data?.detail || "Reschedule failed.");
     }
@@ -127,55 +129,62 @@ export default function DoctorDashboard() {
     <div className="flex-1 bg-slate-50 text-slate-800 py-12">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
-        {/* Doctor Header Profile */}
-        {doctor && (
-          <div className="bg-white border border-slate-200 rounded-3xl p-6 flex flex-col md:flex-row items-center justify-between gap-6 shadow-sm mb-8">
-            <div className="flex items-center space-x-4">
-              {doctor.image ? (
-                <img src={doctor.image} alt={doctor.name} className="h-20 w-20 rounded-2xl object-cover border border-slate-200" />
-              ) : (
-                <div className="h-20 w-20 rounded-2xl bg-blue-50 text-blue-650 flex items-center justify-center border border-slate-200">
-                  <User className="h-10 w-10" />
-                </div>
-              )}
+        {/* Profile Alert */}
+        {user && !user.isProfileComplete && (
+          <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-center justify-between mb-8 text-amber-850">
+            <div className="flex items-center space-x-3">
+              <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0" />
               <div>
-                <h1 className="text-2xl font-black text-slate-900 flex items-center space-x-2">
-                  <span>Dr. {doctor.name}</span>
-                </h1>
-                <p className="text-sm text-blue-600 font-bold tracking-wide uppercase">{doctor.specialist_detail?.name} Specialty</p>
-                <p className="text-xs text-slate-500 mt-1">{doctor.hospital_detail?.name}</p>
+                <p className="font-bold text-sm text-slate-900">Profile Details Incomplete</p>
+                <p className="text-xs text-slate-600 mt-0.5">Please fill out your details (age, address, gender) in your profile page for faster bookings.</p>
               </div>
             </div>
-
-            <Link to="/doctor-availability" className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-3 rounded-2xl text-sm transition-all flex items-center space-x-2 cursor-pointer shadow-lg shadow-blue-200">
-              <Sliders className="h-4 w-4" />
-              <span>Configure Availability Calendar</span>
+            <Link to="/profile" className="bg-amber-500 hover:bg-amber-600 text-slate-900 px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0">
+              Complete Profile
             </Link>
           </div>
         )}
 
-        <h2 className="text-xl font-bold mb-6 text-slate-800 flex items-center space-x-2">
-          <Calendar className="text-blue-600 h-5 w-5" />
-          <span>Consultation Appointments Checklist</span>
-        </h2>
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-8 gap-4">
+          <div>
+            <h1 className="text-3xl font-extrabold text-slate-900">Welcome back, {user?.username}</h1>
+            <p className="text-sm text-slate-500 mt-1">Manage and track your active consultations and clinical records</p>
+          </div>
+          <Link to="/search" className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-3 rounded-2xl text-sm transition-all shadow-lg shadow-blue-200 text-center active:scale-95 cursor-pointer">
+            Book New Appointment
+          </Link>
+        </div>
 
         {appointments.length === 0 ? (
-          <div className="bg-white border border-slate-200 rounded-3xl p-12 text-center text-slate-500 shadow-sm">
-            <Calendar className="h-10 w-10 mx-auto text-slate-400 mb-3" />
-            <p className="font-bold text-slate-800 mb-1">No Active Patients</p>
-            <p className="text-xs text-slate-500">There are no pending or confirmed consultations booked in your queue today.</p>
+          <div className="bg-white border border-slate-200 rounded-3xl p-12 text-center text-slate-500">
+            <Calendar className="h-12 w-12 mx-auto text-slate-400 mb-4" />
+            <p className="font-bold text-lg text-slate-800 mb-2">No Appointments Scheduled</p>
+            <p className="text-sm mb-6 max-w-sm mx-auto text-slate-550">You do not have any past or active appointments booked at this hospital branch.</p>
+            <Link to="/search" className="inline-block bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-3 rounded-2xl text-sm transition-all">
+              Book Appointment Now
+            </Link>
           </div>
         ) : (
           <div className="space-y-6">
             {appointments.map((appt) => (
-              <div key={appt.id} className="bg-white border border-slate-200 rounded-3xl p-6 shadow-sm">
+              <div key={appt.id} className="bg-white border border-slate-200 rounded-3xl p-6 shadow-sm relative overflow-hidden">
                 <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-6">
                   
-                  {/* Patient Info */}
-                  <div className="flex-1 space-y-4">
-                    <div>
-                      <h3 className="font-bold text-lg text-slate-900">Patient: {appt.name}</h3>
-                      <p className="text-xs text-slate-500 mt-0.5">Email: {appt.email} | Phone: {appt.phone}</p>
+                  {/* Doctor & Date */}
+                  <div className="space-y-4 flex-1">
+                    <div className="flex items-start space-x-4">
+                      {appt.doctor_detail?.image ? (
+                        <img src={appt.doctor_detail.image} alt={appt.name} className="h-16 w-16 rounded-2xl object-cover border border-slate-200" />
+                      ) : (
+                        <div className="h-16 w-16 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center border border-slate-200">
+                          <User className="h-8 w-8" />
+                        </div>
+                      )}
+                      <div>
+                        <h3 className="font-bold text-lg text-slate-900">Dr. {appt.doctor_detail?.name || 'Medical Doctor'}</h3>
+                        <p className="text-xs text-blue-600 font-bold tracking-wide uppercase">{appt.doctor_detail?.specialist_detail?.name}</p>
+                        <p className="text-xs text-slate-500 mt-1">{appt.hospital_detail?.name}</p>
+                      </div>
                     </div>
 
                     <div className="flex flex-wrap gap-4 text-xs font-semibold text-slate-700">
@@ -189,18 +198,18 @@ export default function DoctorDashboard() {
                       </div>
                       <div className="flex items-center space-x-1.5 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200">
                         <span className="text-slate-500">Status:</span>
-                        <span className={`px-2 py-0.5 rounded text-[10px] uppercase font-bold ${
-                          appt.status === 'Confirmed' ? 'bg-blue-50 text-blue-600 border border-blue-100' :
+                        <span className={`px-2.5 py-0.5 rounded-lg text-[10px] uppercase font-bold ${
+                          appt.status === 'Confirmed' ? 'bg-teal-50 text-teal-700 border border-teal-200' :
                           appt.status === 'Cancelled' ? 'bg-rose-50 text-rose-700 border border-rose-200' :
                           appt.status === 'Completed' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
-                          'bg-amber-50 text-amber-700 border border-amber-250'
+                          'bg-amber-50 text-amber-700 border border-amber-200'
                         }`}>{appt.status}</span>
                       </div>
                     </div>
 
                     {appt.message && (
                       <p className="text-xs text-slate-500 bg-slate-50 p-3 rounded-xl border border-slate-100">
-                        <span className="font-bold text-slate-700 block mb-0.5">Symptoms / Notes:</span>
+                        <span className="font-bold text-slate-700 block mb-0.5">Note/Symptom:</span>
                         {appt.message}
                       </p>
                     )}
@@ -208,21 +217,17 @@ export default function DoctorDashboard() {
 
                   {/* Actions Column */}
                   <div className="flex flex-row lg:flex-col items-center gap-2 shrink-0">
-                    {appt.status !== 'Completed' && appt.status !== 'Cancelled' && (
+                    <a 
+                      href={`/api/appointments/${appt.id}/download-slip/`} 
+                      target="_blank" 
+                      rel="noopener noreferrer" 
+                      className="w-full lg:w-44 text-center bg-blue-50 hover:bg-blue-600 hover:text-white text-blue-600 px-4 py-2.5 rounded-xl text-xs font-bold transition-all duration-300"
+                    >
+                      Download Slip (PDF)
+                    </a>
+                    
+                    {appt.status !== 'Cancelled' && appt.status !== 'Completed' && (
                       <>
-                        <button 
-                          onClick={() => handleStatusUpdate(appt.id, 'Confirmed')}
-                          className="w-full lg:w-44 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center space-x-1 cursor-pointer shadow-md shadow-blue-100"
-                        >
-                          <CheckCircle2 className="h-4 w-4" />
-                          <span>Confirm</span>
-                        </button>
-                        <button 
-                          onClick={() => handleStatusUpdate(appt.id, 'Completed')}
-                          className="w-full lg:w-44 bg-emerald-50 border border-emerald-250 hover:bg-emerald-600 text-emerald-600 hover:text-white px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center space-x-1 cursor-pointer"
-                        >
-                          <span>Complete Case</span>
-                        </button>
                         <button 
                           onClick={() => {
                             setReschedulingId(appt.id === reschedulingId ? null : appt.id);
@@ -234,11 +239,10 @@ export default function DoctorDashboard() {
                           Reschedule
                         </button>
                         <button 
-                          onClick={() => handleStatusUpdate(appt.id, 'Cancelled')}
-                          className="w-full lg:w-44 bg-rose-50 border border-rose-200 hover:bg-rose-600 text-rose-600 hover:text-white px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center space-x-1 cursor-pointer"
+                          onClick={() => handleCancel(appt.id)}
+                          className="w-full lg:w-44 bg-rose-50 border border-rose-200 hover:bg-rose-600 hover:text-white text-rose-600 px-4 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer"
                         >
-                          <XCircle className="h-4 w-4" />
-                          <span>Cancel Booking</span>
+                          Cancel Appointment
                         </button>
                       </>
                     )}
@@ -248,10 +252,13 @@ export default function DoctorDashboard() {
                 {/* Reschedule Drawer Form */}
                 {reschedulingId === appt.id && (
                   <form onSubmit={(e) => handleRescheduleSubmit(e, appt.id)} className="mt-6 pt-6 border-t border-slate-100 max-w-md space-y-4">
-                    <h4 className="font-bold text-sm text-blue-600">Reschedule Consultation Slot</h4>
+                    <h4 className="font-bold text-sm text-blue-600 flex items-center space-x-1.5">
+                      <RefreshCw className="h-4 w-4" />
+                      <span>Reschedule Consultation Slot</span>
+                    </h4>
                     <div className="grid grid-cols-2 gap-4">
                       <div>
-                        <label className="block text-[10px] font-bold text-slate-550 uppercase tracking-wider mb-2">New Date</label>
+                        <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2">New Date</label>
                         <input 
                           type="date" 
                           required
@@ -259,13 +266,13 @@ export default function DoctorDashboard() {
                           value={newDate}
                           onChange={(e) => {
                             setNewDate(e.target.value);
-                            loadSlots(doctor.id, e.target.value, appt.id);
+                            loadSlots(appt.doctor, e.target.value, appt.id);
                           }}
                           className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs outline-none focus:border-blue-500 text-slate-800"
                         />
                       </div>
                       <div>
-                        <label className="block text-[10px] font-bold text-slate-550 uppercase tracking-wider mb-2">New Time Slot</label>
+                        <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2">New Time Slot</label>
                         <select
                           required
                           value={newTime}
@@ -288,7 +295,7 @@ export default function DoctorDashboard() {
                       <button 
                         type="button" 
                         onClick={() => setReschedulingId(null)}
-                        className="bg-slate-100 hover:bg-slate-200 px-4 py-2 rounded-xl text-xs font-bold text-slate-700"
+                        className="bg-slate-100 hover:bg-slate-200 px-4 py-2 rounded-xl text-xs font-bold text-slate-750"
                       >
                         Cancel
                       </button>
@@ -296,12 +303,12 @@ export default function DoctorDashboard() {
                   </form>
                 )}
 
-                {/* Upload Prescription Section */}
+                {/* Documents list and upload */}
                 <div className="mt-6 pt-6 border-t border-slate-100">
                   <div className="flex items-center justify-between mb-4">
                     <h4 className="font-bold text-sm text-slate-800 flex items-center space-x-1.5">
                       <FileText className="h-4 w-4 text-blue-600" />
-                      <span>Lab Reports & Attached Prescriptions</span>
+                      <span>Medical Records / Lab Reports</span>
                     </h4>
                     
                     {appt.status !== 'Cancelled' && (
@@ -310,30 +317,44 @@ export default function DoctorDashboard() {
                         className="flex items-center space-x-1 text-blue-600 hover:text-blue-700 text-xs font-bold cursor-pointer"
                       >
                         <Upload className="h-3.5 w-3.5" />
-                        <span>Upload Digital Prescription</span>
+                        <span>Upload File</span>
                       </button>
                     )}
                   </div>
 
-                  {/* Upload Prescription Form */}
+                  {/* Upload Form */}
                   {uploadingId === appt.id && (
-                    <form onSubmit={(e) => handlePrescriptionSubmit(e, appt.id)} className="bg-slate-50 p-4 border border-slate-200 rounded-2xl mb-4 max-w-md space-y-3">
+                    <form onSubmit={(e) => handleUploadSubmit(e, appt.id)} className="bg-slate-50 p-4 border border-slate-200 rounded-2xl mb-4 max-w-md space-y-3">
                       <div className="flex items-center justify-between border-b border-slate-200 pb-2 mb-2">
                         <span className="text-xs font-bold text-blue-600 flex items-center space-x-1">
                           <FileUp className="h-3.5 w-3.5" />
-                          <span>Attach Prescription File</span>
+                          <span>Attach Lab Report or Image</span>
                         </span>
                         <button type="button" onClick={() => setUploadingId(null)} className="text-slate-500 hover:text-slate-900 text-xs">&times; Close</button>
                       </div>
-                      <div>
-                        <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Prescription Label</label>
-                        <input 
-                          type="text" 
-                          placeholder="e.g. Dosage instructions, digital slip"
-                          value={docName}
-                          onChange={(e) => setDocName(e.target.value)}
-                          className="w-full bg-white border border-slate-200 rounded-xl p-2 text-xs outline-none text-slate-700"
-                        />
+                      <div className="grid grid-cols-2 gap-4">
+                        <div>
+                          <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Document Category</label>
+                          <select
+                            value={docType}
+                            onChange={(e) => setDocType(e.target.value)}
+                            className="w-full bg-white border border-slate-200 rounded-xl p-2 text-xs outline-none text-slate-700"
+                          >
+                            <option value="Lab Report">Lab Report</option>
+                            <option value="Prescription">Prescription</option>
+                            <option value="Other">Other</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Custom File Title</label>
+                          <input 
+                            type="text" 
+                            placeholder="e.g. Blood Test"
+                            value={docName}
+                            onChange={(e) => setDocName(e.target.value)}
+                            className="w-full bg-white border border-slate-200 rounded-xl p-2 text-xs outline-none text-slate-700"
+                          />
+                        </div>
                       </div>
                       <div>
                         <input 
@@ -344,7 +365,7 @@ export default function DoctorDashboard() {
                         />
                       </div>
                       <button type="submit" className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-4 py-2 rounded-xl text-xs cursor-pointer shadow-md shadow-blue-200">
-                        Submit Prescription
+                        Upload Document
                       </button>
                     </form>
                   )}
@@ -357,12 +378,12 @@ export default function DoctorDashboard() {
                             <div className="h-8 w-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 border border-slate-200">
                               <FileText className="h-4 w-4" />
                             </div>
-                            <div className="overflow-hidden font-medium">
+                            <div className="overflow-hidden">
                               <a 
                                 href={doc.file_url || doc.file} 
                                 target="_blank" 
                                 rel="noopener noreferrer" 
-                                className="font-bold text-slate-700 hover:text-blue-600 transition-all truncate block"
+                                className="font-bold text-slate-700 hover:text-blue-600 transition-colors truncate block"
                               >
                                 {doc.name}
                               </a>
@@ -370,20 +391,21 @@ export default function DoctorDashboard() {
                             </div>
                           </div>
 
-                          <button 
-                            onClick={() => handleDeleteDocument(doc.id)} 
-                            className="text-rose-600 hover:text-rose-700 hover:bg-rose-50 p-1.5 rounded-lg transition-all shrink-0 cursor-pointer"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
+                          {(doc.uploaded_by === user?.userId || user?.role === 'superuser') && (
+                            <button 
+                              onClick={() => handleDeleteDocument(doc.id)} 
+                              className="text-rose-600 hover:text-rose-700 hover:bg-rose-50 p-1.5 rounded-lg transition-all shrink-0 cursor-pointer"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          )}
                         </div>
                       ))}
                     </div>
                   ) : (
-                    <p className="text-xs text-slate-500">No medical documents uploaded.</p>
+                    <p className="text-xs text-slate-400">No medical reports attached to this consultation.</p>
                   )}
                 </div>
-
               </div>
             ))}
           </div>

@@ -142,10 +142,10 @@ export default function DoctorSearch() {
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {doctors.map((doc) => (
-                  <div key={doc.id} className="bg-white border border-slate-200 rounded-3xl p-5 shadow-sm flex flex-col justify-between hover:border-slate-350 transition-all duration-305 hover:border-slate-300 transition-all">
+                  <div key={doc.id} className="bg-white border border-slate-200 rounded-3xl p-5 shadow-sm flex flex-col justify-between hover:border-slate-300 transition-all">
                     <div className="flex space-x-4">
                       {doc.image ? (
-                        <img src={doc.image} alt={doc.name} className="h-16 w-16 rounded-2xl object-cover border border-slate-205 border-slate-200 shrink-0" />
+                        <img src={doc.image} alt={doc.name} className="h-16 w-16 rounded-2xl object-cover border border-slate-200 shrink-0" />
                       ) : (
                         <div className="h-16 w-16 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center border border-slate-200 shrink-0">
                           <User className="h-8 w-8" />

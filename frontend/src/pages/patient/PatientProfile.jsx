@@ -53,7 +53,7 @@ export default function PatientProfile() {
     } catch (e) {
       console.error(e);
       setErrorMsg("Failed to load profile details.");
-    } finally {
+    } fontinally: {
       setLoading(false);
     }
   };

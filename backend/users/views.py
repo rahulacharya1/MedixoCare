@@ -194,26 +194,54 @@ class LoginAPIView(APIView):
 
                 # Determine user role
                 admin_profile = HospitalAdminProfile.objects.filter(user=user, is_active=True).select_related('hospital').first()
+                StaffProfile = apps.get_model('users', 'StaffProfile')
+                staff_profile = StaffProfile.objects.filter(user=user, is_active=True).select_related('hospital').first()
                 Doctor = apps.get_model('doctors', 'Doctor')
                 doctor_profile = Doctor.objects.filter(user=user).first()
 
-                role = "patient"
+                role = "PATIENT"
                 hospital_id = None
+                hospital_data = None
+
                 if user.is_superuser:
-                    role = "superuser"
+                    role = "SUPERADMIN"
                 elif admin_profile:
-                    role = "admin"
+                    role = "HOSPITAL_ADMIN"
                     hospital_id = admin_profile.hospital_id
+                    hospital_data = {
+                        "id": admin_profile.hospital.id,
+                        "name": admin_profile.hospital.name,
+                        "subdomain": admin_profile.hospital.subdomain,
+                        "trial_end_date": str(admin_profile.hospital.trial_end_date) if admin_profile.hospital.trial_end_date else None,
+                        "subscription_status": admin_profile.hospital.subscription_status,
+                        "days_remaining": admin_profile.hospital.days_remaining,
+                        "is_trial_expired": admin_profile.hospital.is_trial_expired,
+                    }
+                    request.session["hospital_id"] = hospital_id
+                elif staff_profile:
+                    role = staff_profile.role
+                    hospital_id = staff_profile.hospital_id
+                    hospital_data = {
+                        "id": staff_profile.hospital.id,
+                        "name": staff_profile.hospital.name,
+                        "subdomain": staff_profile.hospital.subdomain,
+                    }
                     request.session["hospital_id"] = hospital_id
                 elif doctor_profile:
-                    role = "doctor"
-                    hospital_id = doctor_profile.hospital_id
-                    request.session["hospital_id"] = hospital_id
+                    role = "DOCTOR"
+                    if doctor_profile.hospital:
+                        hospital_id = doctor_profile.hospital_id
+                        hospital_data = {
+                            "id": doctor_profile.hospital.id,
+                            "name": doctor_profile.hospital.name,
+                            "subdomain": doctor_profile.hospital.subdomain,
+                        }
+                        request.session["hospital_id"] = hospital_id
                 
                 request.session.save()
 
                 is_complete = True
-                if role == "patient":
+                if role in ["PATIENT", "patient"]:
                     patient = Patient.objects.filter(user=user).first()
                     is_complete = is_patient_profile_complete(patient)
 
@@ -222,11 +250,14 @@ class LoginAPIView(APIView):
                     "token": token.key,
                     "user_id": user.id,
                     "username": user.username,
+                    "email": user.email,
                     "role": role,
                     "hospital_id": hospital_id,
+                    "hospital": hospital_data,
                     "is_profile_complete": is_complete,
                     "message": "Logged in successfully"
                 }, status=status.HTTP_200_OK)
+
 
             register_login_failure(request, username)
             return Response({"non_field_errors": ["Invalid credentials"]}, status=status.HTTP_400_BAD_REQUEST)
@@ -303,18 +334,44 @@ class UserStatusAPIView(APIView):
     def get(self, request):
         if request.user.is_authenticated:
             # Check user role
-            admin_profile = HospitalAdminProfile.objects.filter(user=request.user, is_active=True).first()
+            admin_profile = HospitalAdminProfile.objects.filter(user=request.user, is_active=True).select_related('hospital').first()
+            StaffProfile = apps.get_model('users', 'StaffProfile')
+            staff_profile = StaffProfile.objects.filter(user=request.user, is_active=True).select_related('hospital').first()
             Doctor = apps.get_model('doctors', 'Doctor')
             doctor_profile = Doctor.objects.filter(user=request.user).first()
 
-            role = "patient"
+            role = "PATIENT"
+            hospital_data = None
             is_complete = True
+
             if request.user.is_superuser:
-                role = "superuser"
+                role = "SUPERADMIN"
             elif admin_profile:
-                role = "admin"
+                role = "HOSPITAL_ADMIN"
+                hospital_data = {
+                    "id": admin_profile.hospital.id,
+                    "name": admin_profile.hospital.name,
+                    "subdomain": admin_profile.hospital.subdomain,
+                    "trial_end_date": str(admin_profile.hospital.trial_end_date) if admin_profile.hospital.trial_end_date else None,
+                    "subscription_status": admin_profile.hospital.subscription_status,
+                    "days_remaining": admin_profile.hospital.days_remaining,
+                    "is_trial_expired": admin_profile.hospital.is_trial_expired,
+                }
+            elif staff_profile:
+                role = staff_profile.role
+                hospital_data = {
+                    "id": staff_profile.hospital.id,
+                    "name": staff_profile.hospital.name,
+                    "subdomain": staff_profile.hospital.subdomain,
+                }
             elif doctor_profile:
-                role = "doctor"
+                role = "DOCTOR"
+                if doctor_profile.hospital:
+                    hospital_data = {
+                        "id": doctor_profile.hospital.id,
+                        "name": doctor_profile.hospital.name,
+                        "subdomain": doctor_profile.hospital.subdomain,
+                    }
             else:
                 patient = Patient.objects.filter(user=request.user).first()
                 if patient:
@@ -326,7 +383,9 @@ class UserStatusAPIView(APIView):
                 "username": request.user.username,
                 "email": request.user.email,
                 "role": role,
+                "hospital": hospital_data,
                 "is_profile_complete": is_complete
             }, status=status.HTTP_200_OK)
+
 
         return Response({"authenticated": False}, status=status.HTTP_200_OK)

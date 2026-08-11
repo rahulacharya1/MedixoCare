@@ -1,15 +1,20 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../../context/AuthContext';
+import { useTenant } from '../../context/TenantContext';
+import TrialExpiryBanner from '../../components/TrialExpiryBanner';
+import TrialLockoutModal from '../../components/TrialLockoutModal';
 import { 
-  Building, Shield, Stethoscope, Plus, Trash2, Check, Activity, Calendar
+  Building, Shield, Stethoscope, Plus, Trash2, Check, Activity, Calendar, Clock, PlusCircle, AlertCircle
 } from 'lucide-react';
 
 export default function AdminDashboard() {
   const { user } = useAuth();
+  const { tenant, refreshTenant } = useTenant();
   const [dashboardData, setDashboardData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('overview');
+  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
 
   // Messages
   const [successMsg, setSuccessMsg] = useState('');
@@ -100,6 +105,19 @@ export default function AdminDashboard() {
       fetchDashboardData();
     } catch (err) {
       alert(err.response?.data?.detail || "Delete failed.");
+    }
+  };
+
+  const handleExtendTrial = async (hospitalId, days) => {
+    try {
+      const res = await axios.post(`/api/hospitals/admin/hospitals/${hospitalId}/extend-trial/`, { days });
+      if (res.data.success) {
+        setSuccessMsg(`Successfully extended trial for ${res.data.hospital?.name} by +${days} days!`);
+        fetchDashboardData();
+        refreshTenant();
+      }
+    } catch (err) {
+      alert(err.response?.data?.detail || "Failed to extend trial.");
     }
   };
 
@@ -211,8 +229,34 @@ export default function AdminDashboard() {
   }
 
   return (
-    <div className="flex-1 bg-slate-50 text-slate-800 py-12">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div className="flex-1 bg-slate-50 text-slate-800 pb-12">
+      
+      {/* 14-Day Free Trial Banner for Hospital Admin */}
+      {['HOSPITAL_ADMIN', 'admin'].includes(user?.role) && tenant && (
+        <TrialExpiryBanner
+          daysRemaining={tenant.days_remaining ?? 14}
+          isExpired={tenant.is_trial_expired || tenant.subscription_status === 'EXPIRED'}
+          subscriptionStatus={tenant.subscription_status || 'TRIAL'}
+          onUpgradeClick={() => setShowUpgradeModal(true)}
+        />
+      )}
+
+      {/* Trial Expiry Lockout Modal */}
+      <TrialLockoutModal
+        isOpen={
+          (showUpgradeModal || tenant?.is_trial_expired || tenant?.subscription_status === 'EXPIRED') &&
+          ['HOSPITAL_ADMIN', 'admin'].includes(user?.role)
+        }
+        hospitalName={tenant?.name}
+        onSelectPlan={(plan) => {
+          alert(`Subscribed to ${plan.toUpperCase()} plan successfully! Workspace unlocked.`);
+          setShowUpgradeModal(false);
+          refreshTenant();
+        }}
+      />
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
+
         
         <div className="border-b border-slate-200 pb-4 mb-8 flex items-center justify-between">
           <div>
@@ -221,7 +265,7 @@ export default function AdminDashboard() {
               <span>MedixoCare Admin Portal</span>
             </h1>
             <p className="text-sm text-slate-500 mt-1">
-              Role: <span className="font-bold text-blue-650 capitalize text-blue-600">{user?.role}</span>
+              Role: <span className="font-bold text-blue-600 capitalize">{user?.role}</span>
             </p>
           </div>
         </div>
@@ -265,7 +309,7 @@ export default function AdminDashboard() {
             {activeTab === 'overview' && dashboardData && (
               <div className="space-y-6">
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                  <div className="bg-white border border-slate-205 border-slate-200 p-5 rounded-2xl text-center shadow-sm">
+                  <div className="bg-white border border-slate-200 p-5 rounded-2xl text-center shadow-sm">
                     <Building className="h-6 w-6 text-blue-600 mx-auto mb-2" />
                     <span className="text-[10px] text-slate-400 block uppercase font-bold">Total Hospitals</span>
                     <span className="text-2xl font-black text-slate-900">{dashboardData.hospital_count}</span>
@@ -352,18 +396,54 @@ export default function AdminDashboard() {
                 </div>
 
                 <div className="lg:col-span-2 bg-white border border-slate-200 rounded-3xl p-6 shadow-sm">
-                  <h3 className="font-bold text-base mb-4 text-slate-900">Registered Centers</h3>
+                  <h3 className="font-bold text-base mb-4 text-slate-900 flex items-center justify-between">
+                    <span>Registered Centers & Free Trial Management</span>
+                    <span className="text-xs text-slate-400 font-normal">Super Admin Controls</span>
+                  </h3>
                   <div className="space-y-3">
                     {dashboardData?.super_dashboard?.overview_rows?.map((row, i) => (
-                      <div key={i} className="bg-slate-50 border border-slate-200 p-4 rounded-xl flex items-center justify-between text-xs text-slate-700">
+                      <div key={i} className="bg-slate-50 border border-slate-200 p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-700">
                         <div>
-                          <h4 className="font-bold text-sm text-slate-850">{row.name}</h4>
-                          <div className="flex space-x-4 mt-2 text-slate-400 font-medium">
+                          <div className="flex items-center gap-2">
+                            <h4 className="font-bold text-sm text-slate-900">{row.name}</h4>
+                            <span className="text-[10px] font-mono bg-cyan-100 text-cyan-800 font-bold px-2 py-0.5 rounded-md">
+                              {row.subdomain || 'alias'}.medixocare.in
+                            </span>
+                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                              row.is_trial_expired ? 'bg-rose-100 text-rose-700' : 'bg-blue-100 text-blue-700'
+                            }`}>
+                              {row.subscription_status || 'TRIAL'} ({row.days_remaining ?? 14} days left)
+                            </span>
+                          </div>
+                          <div className="flex space-x-4 mt-2 text-slate-500 font-medium text-[11px]">
                             <span>Doctors: {row.doctor_total}</span>
                             <span>Patients: {row.patient_total}</span>
                             <span>Appointments: {row.appointment_total}</span>
-                            <span>Revenue: ₹{row.revenue_total}</span>
+                            <span>Revenue: ${row.revenue_total}</span>
                           </div>
+                        </div>
+
+                        {/* Super Admin Trial Extension Controls */}
+                        <div className="flex items-center gap-1.5 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-200">
+                          <span className="text-[10px] font-bold text-slate-400 mr-1">Add Trial:</span>
+                          <button
+                            onClick={() => handleExtendTrial(row.id, 7)}
+                            className="bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white border border-blue-200 font-bold px-2.5 py-1 rounded-lg text-[10px] transition cursor-pointer"
+                          >
+                            +7 Days
+                          </button>
+                          <button
+                            onClick={() => handleExtendTrial(row.id, 14)}
+                            className="bg-indigo-50 hover:bg-indigo-600 text-indigo-600 hover:text-white border border-indigo-200 font-bold px-2.5 py-1 rounded-lg text-[10px] transition cursor-pointer"
+                          >
+                            +14 Days
+                          </button>
+                          <button
+                            onClick={() => handleExtendTrial(row.id, 30)}
+                            className="bg-purple-50 hover:bg-purple-600 text-purple-600 hover:text-white border border-purple-200 font-bold px-2.5 py-1 rounded-lg text-[10px] transition cursor-pointer"
+                          >
+                            +30 Days
+                          </button>
                         </div>
                       </div>
                     ))}
@@ -435,7 +515,7 @@ export default function AdminDashboard() {
               <button 
                 onClick={() => setActiveTab('doctors')} 
                 className={`py-3 px-6 text-sm font-bold border-b-2 cursor-pointer transition-all ${
-                  activeTab === 'doctors' ? 'border-blue-600 text-blue-600' : 'border-transparent text-slate-450 hover:text-slate-900'
+                  activeTab === 'doctors' ? 'border-blue-600 text-blue-600' : 'border-transparent text-slate-400 hover:text-slate-900'
                 }`}
               >
                 Doctors Profile Directory
@@ -443,7 +523,7 @@ export default function AdminDashboard() {
               <button 
                 onClick={() => setActiveTab('specialists')} 
                 className={`py-3 px-6 text-sm font-bold border-b-2 cursor-pointer transition-all ${
-                  activeTab === 'specialists' ? 'border-blue-600 text-blue-600' : 'border-transparent text-slate-455 hover:text-slate-900'
+                  activeTab === 'specialists' ? 'border-blue-600 text-blue-600' : 'border-transparent text-slate-400 hover:text-slate-900'
                 }`}
               >
                 Clinic Specialists Manager
@@ -602,8 +682,8 @@ export default function AdminDashboard() {
                         <div className="flex items-center space-x-3">
                           {doc.image && <img src={doc.image} alt={doc.name} className="h-10 w-10 rounded-lg object-cover border border-slate-200 shrink-0" />}
                           <div>
-                            <h4 className="font-bold text-sm text-slate-905">Dr. {doc.name}</h4>
-                            <p className="text-[10px] text-blue-650 text-blue-600 font-bold">{doc.specialist_detail?.name}</p>
+                            <h4 className="font-bold text-sm text-slate-900">Dr. {doc.name}</h4>
+                            <p className="text-[10px] text-blue-600 font-bold">{doc.specialist_detail?.name}</p>
                           </div>
                         </div>
                         <button 

@@ -296,3 +296,180 @@ class AdminProfileAPIView(APIView):
             "success": True,
             "message": "Profile updated successfully."
         }, status=status.HTTP_200_OK)
+
+# --------------------------------------
+
+import re
+from django.utils import timezone
+from datetime import timedelta
+from rest_framework.authtoken.models import Token
+from hospitals.utils import get_current_hospital
+
+class CheckSubdomainAPIView(APIView):
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        subdomain = request.GET.get('subdomain', '').strip()
+        cleaned_subdomain = re.sub(r'[^a-z0-9]', '', subdomain.lower())
+
+        if not cleaned_subdomain:
+            return Response({
+                "available": False,
+                "subdomain": "",
+                "message": "Subdomain cannot be empty."
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        if len(cleaned_subdomain) < 3:
+            return Response({
+                "available": False,
+                "subdomain": cleaned_subdomain,
+                "message": "Subdomain must be at least 3 characters long."
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        exists = Hospital.objects.filter(subdomain=cleaned_subdomain).exists()
+        return Response({
+            "available": not exists,
+            "subdomain": cleaned_subdomain,
+            "message": "Subdomain is available!" if not exists else "Subdomain is already taken."
+        }, status=status.HTTP_200_OK)
+
+# --------------------------------------
+
+class RegisterHospitalAPIView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        name = request.data.get('name', '').strip()
+        subdomain = request.data.get('subdomain', '').strip()
+        email = request.data.get('email', '').strip()
+        phone = request.data.get('phone', '').strip()
+        address = request.data.get('address', '').strip()
+        admin_username = request.data.get('admin_username', '').strip()
+        admin_password = request.data.get('admin_password', '').strip()
+        admin_email = request.data.get('admin_email', '').strip() or email
+        admin_name = request.data.get('admin_name', '').strip() or admin_username
+
+        if not (name and admin_username and admin_password):
+            return Response({"detail": "Hospital name, admin username, and password are required."}, status=status.HTTP_400_BAD_REQUEST)
+
+        cleaned_subdomain = re.sub(r'[^a-z0-9]', '', (subdomain or name).lower())
+        if not cleaned_subdomain:
+            cleaned_subdomain = "hospital"
+
+        if Hospital.objects.filter(subdomain=cleaned_subdomain).exists():
+            return Response({"detail": f"Subdomain '{cleaned_subdomain}' is already taken. Please choose another."}, status=status.HTTP_400_BAD_REQUEST)
+
+        if User.objects.filter(username=admin_username).exists():
+            return Response({"detail": f"Username '{admin_username}' is already taken."}, status=status.HTTP_400_BAD_REQUEST)
+
+        today = timezone.now().date()
+        trial_end = today + timedelta(days=14)
+
+        try:
+            hospital = Hospital.objects.create(
+                name=name,
+                subdomain=cleaned_subdomain,
+                email=email,
+                phone=phone,
+                address=address,
+                trial_start_date=today,
+                trial_end_date=trial_end,
+                subscription_status='TRIAL',
+                is_active=True
+            )
+
+            admin_user = User.objects.create_user(
+                username=admin_username,
+                password=admin_password,
+                email=admin_email,
+                first_name=admin_name
+            )
+            admin_user.is_staff = True
+            admin_user.save()
+
+            profile = HospitalAdminProfile.objects.create(
+                user=admin_user,
+                hospital=hospital,
+                is_active=True
+            )
+
+            token, _ = Token.objects.get_or_create(user=admin_user)
+            request.session["hospital_id"] = hospital.id
+            request.session.save()
+
+            log_activity(
+                actor=admin_user,
+                action="register_hospital",
+                target_type="hospital",
+                target_id=str(hospital.id),
+                description=f"Self-registered hospital {hospital.name} with 14-day free trial"
+            )
+
+            return Response({
+                "success": True,
+                "message": f"Hospital '{hospital.name}' registered successfully with 14-Day Free Trial!",
+                "token": token.key,
+                "role": "HOSPITAL_ADMIN",
+                "hospital": HospitalSerializer(hospital).data,
+                "user": {
+                    "id": admin_user.id,
+                    "username": admin_user.username,
+                    "email": admin_user.email
+                }
+            }, status=status.HTTP_201_CREATED)
+
+        except Exception as e:
+            return Response({"detail": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+# --------------------------------------
+
+class ExtendTrialAPIView(APIView):
+    permission_classes = [IsAuthenticated, IsSuperUser]
+
+    def post(self, request, pk):
+        hospital = get_object_or_404(Hospital, pk=pk)
+        try:
+            days = int(request.data.get('days', 14))
+        except (ValueError, TypeError):
+            days = 14
+
+        if days not in [7, 14, 30]:
+            days = 14
+
+        today = timezone.now().date()
+        base_date = hospital.trial_end_date if (hospital.trial_end_date and hospital.trial_end_date >= today) else today
+        new_trial_end = base_date + timedelta(days=days)
+
+        hospital.trial_end_date = new_trial_end
+        if hospital.subscription_status in ['TRIAL', 'EXPIRED']:
+            hospital.subscription_status = 'TRIAL'
+        hospital.save()
+
+        log_activity(
+            actor=request.user,
+            action="extend_trial",
+            target_type="hospital",
+            target_id=str(hospital.id),
+            description=f"Superadmin extended trial for {hospital.name} by +{days} days"
+        )
+
+        return Response({
+            "success": True,
+            "message": f"Added +{days} trial days for {hospital.name}.",
+            "hospital": HospitalSerializer(hospital).data
+        }, status=status.HTTP_200_OK)
+
+# --------------------------------------
+
+class CurrentHospitalAPIView(APIView):
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        hospital = get_current_hospital(request)
+        if not hospital:
+            return Response({"hospital": None}, status=status.HTTP_200_OK)
+        return Response({
+            "success": True,
+            "hospital": HospitalSerializer(hospital).data
+        }, status=status.HTTP_200_OK)
+

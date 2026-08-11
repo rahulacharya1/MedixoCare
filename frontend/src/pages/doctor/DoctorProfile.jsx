@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../../context/AuthContext';
 import { Star, MapPin, Building, BookOpen, Stethoscope, ChevronRight } from 'lucide-react';
 
 export default function DoctorProfile() {
@@ -70,7 +70,7 @@ export default function DoctorProfile() {
 
   if (!doctor) {
     return (
-      <div className="text-center py-16 text-slate-555 text-slate-500 bg-slate-50 flex-1">
+      <div className="text-center py-16 text-slate-500 bg-slate-50 flex-1">
         <p className="font-bold text-lg text-slate-900 mb-2">Doctor Profile Not Found</p>
         <Link to="/" className="text-blue-600 font-semibold hover:underline">Go back home</Link>
       </div>
@@ -85,7 +85,7 @@ export default function DoctorProfile() {
         <div className="bg-white border border-slate-200 rounded-3xl p-6 lg:p-8 flex flex-col md:flex-row items-center md:items-start justify-between gap-6 shadow-sm mb-8">
           <div className="flex flex-col md:flex-row items-center md:items-start space-y-4 md:space-y-0 md:space-x-6 text-center md:text-left">
             {doctor.image ? (
-              <img src={doctor.image} alt={doctor.name} className="h-32 w-32 rounded-3xl object-cover border border-slate-205 border-slate-200" />
+              <img src={doctor.image} alt={doctor.name} className="h-32 w-32 rounded-3xl object-cover border border-slate-200" />
             ) : (
               <div className="h-32 w-32 rounded-3xl bg-blue-50 text-blue-600 flex items-center justify-center border border-slate-200 shrink-0">
                 <Stethoscope className="h-12 w-12" />
@@ -98,7 +98,7 @@ export default function DoctorProfile() {
               <div className="flex items-center justify-center md:justify-start space-x-1 text-amber-500 text-sm">
                 <Star className="h-4 w-4 fill-current text-amber-500" />
                 <span className="font-bold">{avgRating.toFixed(1)}</span>
-                <span className="text-slate-450 text-slate-400">({doctor.reviews_count} Reviews)</span>
+                <span className="text-slate-400">({doctor.reviews_count} Reviews)</span>
               </div>
 
               <p className="text-xs text-slate-500 flex items-center justify-center md:justify-start space-x-1">
@@ -132,16 +132,16 @@ export default function DoctorProfile() {
               </h2>
               <div className="space-y-4 text-slate-600 text-sm leading-relaxed">
                 <div>
-                  <span className="font-bold text-slate-450 text-slate-400 block text-xs uppercase">Qualification</span>
+                  <span className="font-bold text-slate-400 block text-xs uppercase">Qualification</span>
                   <p className="mt-1 text-slate-800 font-semibold">{doctor.qualification}</p>
                 </div>
                 <div>
-                  <span className="font-bold text-slate-450 text-slate-400 block text-xs uppercase">Clinical Experience</span>
+                  <span className="font-bold text-slate-400 block text-xs uppercase">Clinical Experience</span>
                   <p className="mt-1 text-slate-800 font-semibold">{doctor.experience} Years in active consultancies</p>
                 </div>
                 {doctor.about && (
                   <div>
-                    <span className="font-bold text-slate-450 text-slate-400 block text-xs uppercase">About Doctor</span>
+                    <span className="font-bold text-slate-400 block text-xs uppercase">About Doctor</span>
                     <p className="mt-1 text-slate-600 leading-relaxed">{doctor.about}</p>
                   </div>
                 )}
@@ -156,7 +156,7 @@ export default function DoctorProfile() {
               </h2>
 
               {reviews.length === 0 ? (
-                <p className="text-slate-450 text-slate-400 text-sm py-4">No reviews submitted yet for this medical consultant.</p>
+                <p className="text-slate-400 text-sm py-4">No reviews submitted yet for this medical consultant.</p>
               ) : (
                 <div className="space-y-4">
                   {reviews.map((rev) => (

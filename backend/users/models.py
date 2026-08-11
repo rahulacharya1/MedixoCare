@@ -36,6 +36,22 @@ class HospitalAdminProfile(models.Model):
     def __str__(self):
         return f"{self.user.username} - {self.hospital.name}"
 
+class StaffProfile(models.Model):
+    STAFF_ROLE_CHOICES = (
+        ('HOSPITAL_ADMIN', 'Hospital Admin'),
+        ('NURSE', 'Nurse'),
+        ('PHARMACIST', 'Pharmacist'),
+        ('ACCOUNTANT', 'Accountant'),
+    )
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='staff_profile')
+    hospital = models.ForeignKey('hospitals.Hospital', on_delete=models.CASCADE, related_name='staff_profiles')
+    role = models.CharField(max_length=20, choices=STAFF_ROLE_CHOICES, default='HOSPITAL_ADMIN')
+    is_active = models.BooleanField(default=True)
+
+    def __str__(self):
+        return f"{self.user.username} ({self.role}) - {self.hospital.name}"
+
+
 class EmailVerificationToken(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='email_tokens')
     token = models.CharField(max_length=64, unique=True, default=uuid.uuid4)

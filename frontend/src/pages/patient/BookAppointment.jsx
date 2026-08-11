@@ -133,7 +133,7 @@ export default function BookAppointment() {
           contact: phone,
         },
         theme: {
-          color: "#2563eb", // Blue-600 theme color
+          color: "#2563eb",
         },
       };
 
@@ -157,7 +157,7 @@ export default function BookAppointment() {
 
   if (!doctor) {
     return (
-      <div className="text-center py-16 text-slate-450 bg-slate-50 flex-1">
+      <div className="text-center py-16 text-slate-400 bg-slate-50 flex-1">
         <p className="font-bold text-lg text-slate-900 mb-2">Doctor Profile Not Found</p>
         <Link to="/" className="text-blue-600 font-semibold hover:underline">Go back home</Link>
       </div>
@@ -174,7 +174,7 @@ export default function BookAppointment() {
               <Calendar className="text-blue-600" />
               <span>Schedule clinic appointment</span>
             </h1>
-            <p className="text-xs text-slate-555 text-slate-500 mt-1">Book consultation slot with Dr. {doctor.name} ({doctor.specialist_detail?.name})</p>
+            <p className="text-xs text-slate-500 mt-1">Book consultation slot with Dr. {doctor.name} ({doctor.specialist_detail?.name})</p>
           </div>
 
           {errorMsg && (

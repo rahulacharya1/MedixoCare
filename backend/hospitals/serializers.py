@@ -4,10 +4,18 @@ from users.models import HospitalAdminProfile
 from django.contrib.auth.models import User
 
 class HospitalSerializer(serializers.ModelSerializer):
+    days_remaining = serializers.ReadOnlyField()
+    is_trial_expired = serializers.ReadOnlyField()
+
     class Meta:
         model = Hospital
-        fields = ['id', 'name', 'slug', 'address', 'phone', 'email', 'is_active']
-        read_only_fields = ['id', 'slug']
+        fields = [
+            'id', 'name', 'slug', 'subdomain', 'address', 'phone', 'email',
+            'logo_url', 'accent_color', 'trial_start_date', 'trial_end_date',
+            'subscription_status', 'days_remaining', 'is_trial_expired', 'is_active'
+        ]
+        read_only_fields = ['id', 'slug', 'days_remaining', 'is_trial_expired']
+
 
 class UserMinimalSerializer(serializers.ModelSerializer):
     class Meta:

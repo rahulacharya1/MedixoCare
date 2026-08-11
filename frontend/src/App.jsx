@@ -1,26 +1,39 @@
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { TenantProvider } from './context/TenantContext';
 
 // Components
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 
-// Pages
-import Home from './pages/Home';
-import Login from './pages/Login';
-import VerifyOtp from './pages/VerifyOtp';
-import CompleteProfile from './pages/CompleteProfile';
-import PatientDashboard from './pages/PatientDashboard';
-import PatientProfile from './pages/PatientProfile';
-import DoctorDashboard from './pages/DoctorDashboard';
-import DoctorAvailability from './pages/DoctorAvailability';
-import DoctorProfile from './pages/DoctorProfile';
-import BookAppointment from './pages/BookAppointment';
-import DoctorSearch from './pages/DoctorSearch';
-import AdminDashboard from './pages/AdminDashboard';
+// Pages (Domain Organized)
+import Home from './pages/public/Home';
+import About from './pages/public/About';
+import Contact from './pages/public/Contact';
 
-// Protected Route Wrapper
+import Login from './pages/auth/Login';
+import RegisterHospital from './pages/auth/RegisterHospital';
+import VerifyOtp from './pages/auth/VerifyOtp';
+
+import CompleteProfile from './pages/patient/CompleteProfile';
+import PatientDashboard from './pages/patient/PatientDashboard';
+import PatientProfile from './pages/patient/PatientProfile';
+import BookAppointment from './pages/patient/BookAppointment';
+
+import DoctorDashboard from './pages/doctor/DoctorDashboard';
+import DoctorAvailability from './pages/doctor/DoctorAvailability';
+import DoctorProfile from './pages/doctor/DoctorProfile';
+import DoctorSearch from './pages/doctor/DoctorSearch';
+
+import AdminDashboard from './pages/admin/AdminDashboard';
+
+import NurseDashboard from './pages/staff/NurseDashboard';
+import PharmacyDashboard from './pages/staff/PharmacyDashboard';
+import BillingDashboard from './pages/staff/BillingDashboard';
+
+
+// Protected Route Wrapper with normalized role checking
 const ProtectedRoute = ({ children, allowedRoles = [] }) => {
   const { user, loading } = useAuth();
 
@@ -36,11 +49,18 @@ const ProtectedRoute = ({ children, allowedRoles = [] }) => {
     return <Navigate to="/login" replace />;
   }
 
-  if (allowedRoles.length > 0 && !allowedRoles.includes(user.role)) {
-    // Redirect if role is not allowed
-    if (user.role === 'patient') return <Navigate to="/dashboard" replace />;
-    if (user.role === 'doctor') return <Navigate to="/doctor-dashboard" replace />;
-    return <Navigate to="/admin-dashboard" replace />;
+  if (allowedRoles.length > 0) {
+    const userRoleNormalized = (user.role || '').toUpperCase();
+    const isAllowed = allowedRoles.some(r => r.toUpperCase() === userRoleNormalized);
+    
+    if (!isAllowed) {
+      if (['PATIENT'].includes(userRoleNormalized)) return <Navigate to="/dashboard/patient" replace />;
+      if (['DOCTOR'].includes(userRoleNormalized)) return <Navigate to="/dashboard/doctor" replace />;
+      if (['NURSE'].includes(userRoleNormalized)) return <Navigate to="/dashboard/nurse" replace />;
+      if (['PHARMACIST'].includes(userRoleNormalized)) return <Navigate to="/dashboard/pharmacy" replace />;
+      if (['ACCOUNTANT'].includes(userRoleNormalized)) return <Navigate to="/dashboard/billing" replace />;
+      return <Navigate to="/dashboard/admin" replace />;
+    }
   }
 
   return children;
@@ -54,7 +74,11 @@ function AppContent() {
         <Routes>
           {/* Public Routes */}
           <Route path="/" element={<Home />} />
+          <Route path="/about" element={<About />} />
+          <Route path="/contact" element={<Contact />} />
           <Route path="/login" element={<Login />} />
+          <Route path="/register-hospital" element={<RegisterHospital />} />
+
           <Route path="/verify-otp" element={<VerifyOtp />} />
           <Route path="/doctors/:slug" element={<DoctorProfile />} />
           <Route path="/search" element={<DoctorSearch />} />
@@ -62,41 +86,73 @@ function AppContent() {
 
           {/* Patient Routes */}
           <Route path="/complete-profile" element={
-            <ProtectedRoute allowedRoles={['patient']}>
+            <ProtectedRoute allowedRoles={['PATIENT', 'patient']}>
               <CompleteProfile />
             </ProtectedRoute>
           } />
           <Route path="/dashboard" element={
-            <ProtectedRoute allowedRoles={['patient']}>
+            <ProtectedRoute allowedRoles={['PATIENT', 'patient']}>
+              <PatientDashboard />
+            </ProtectedRoute>
+          } />
+          <Route path="/dashboard/patient" element={
+            <ProtectedRoute allowedRoles={['PATIENT', 'patient']}>
               <PatientDashboard />
             </ProtectedRoute>
           } />
           <Route path="/profile" element={
-            <ProtectedRoute allowedRoles={['patient']}>
+            <ProtectedRoute allowedRoles={['PATIENT', 'patient']}>
               <PatientProfile />
             </ProtectedRoute>
           } />
           <Route path="/book/:slug" element={
-            <ProtectedRoute allowedRoles={['patient']}>
+            <ProtectedRoute allowedRoles={['PATIENT', 'patient']}>
               <BookAppointment />
             </ProtectedRoute>
           } />
 
           {/* Doctor Routes */}
           <Route path="/doctor-dashboard" element={
-            <ProtectedRoute allowedRoles={['doctor']}>
+            <ProtectedRoute allowedRoles={['DOCTOR', 'doctor']}>
+              <DoctorDashboard />
+            </ProtectedRoute>
+          } />
+          <Route path="/dashboard/doctor" element={
+            <ProtectedRoute allowedRoles={['DOCTOR', 'doctor']}>
               <DoctorDashboard />
             </ProtectedRoute>
           } />
           <Route path="/doctor-availability" element={
-            <ProtectedRoute allowedRoles={['doctor']}>
+            <ProtectedRoute allowedRoles={['DOCTOR', 'doctor']}>
               <DoctorAvailability />
+            </ProtectedRoute>
+          } />
+
+          {/* Staff Specific Routes */}
+          <Route path="/dashboard/nurse" element={
+            <ProtectedRoute allowedRoles={['NURSE', 'nurse']}>
+              <NurseDashboard />
+            </ProtectedRoute>
+          } />
+          <Route path="/dashboard/pharmacy" element={
+            <ProtectedRoute allowedRoles={['PHARMACIST', 'pharmacist']}>
+              <PharmacyDashboard />
+            </ProtectedRoute>
+          } />
+          <Route path="/dashboard/billing" element={
+            <ProtectedRoute allowedRoles={['ACCOUNTANT', 'accountant']}>
+              <BillingDashboard />
             </ProtectedRoute>
           } />
 
           {/* Admin & Superuser Routes */}
           <Route path="/admin-dashboard" element={
-            <ProtectedRoute allowedRoles={['admin', 'superuser']}>
+            <ProtectedRoute allowedRoles={['HOSPITAL_ADMIN', 'admin', 'superuser', 'SUPERADMIN']}>
+              <AdminDashboard />
+            </ProtectedRoute>
+          } />
+          <Route path="/dashboard/admin" element={
+            <ProtectedRoute allowedRoles={['HOSPITAL_ADMIN', 'admin', 'superuser', 'SUPERADMIN']}>
               <AdminDashboard />
             </ProtectedRoute>
           } />
@@ -114,8 +170,11 @@ export default function App() {
   return (
     <Router>
       <AuthProvider>
-        <AppContent />
+        <TenantProvider>
+          <AppContent />
+        </TenantProvider>
       </AuthProvider>
     </Router>
   );
 }
+

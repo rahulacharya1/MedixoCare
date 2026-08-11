@@ -72,7 +72,7 @@ export default function DoctorAvailability() {
     <div className="flex-1 bg-slate-50 text-slate-800 py-12">
       <div className="max-w-3xl mx-auto px-4">
         <div className="bg-white border border-slate-200 rounded-3xl p-8 shadow-sm">
-          <div className="flex items-center space-x-3 border-b border-slate-250 border-slate-200 pb-4 mb-6">
+          <div className="flex items-center space-x-3 border-b border-slate-200 pb-4 mb-6">
             <Calendar className="h-6 w-6 text-blue-600" />
             <div>
               <h2 className="text-xl font-bold text-slate-900">Configure Consultations Schedule</h2>
@@ -107,7 +107,7 @@ export default function DoctorAvailability() {
                       <select
                         value={day.start_time.substring(0, 5)}
                         onChange={(e) => handleTimeChange(day.day_of_week, 'start_time', e.target.value)}
-                        className="bg-white border border-slate-250 border-slate-200 rounded-xl p-2 outline-none text-slate-700"
+                        className="bg-white border border-slate-200 rounded-xl p-2 outline-none text-slate-700"
                       >
                         {timeChoices.map(t => <option key={t} value={t}>{t}</option>)}
                       </select>
@@ -115,7 +115,7 @@ export default function DoctorAvailability() {
                       <select
                         value={day.end_time.substring(0, 5)}
                         onChange={(e) => handleTimeChange(day.day_of_week, 'end_time', e.target.value)}
-                        className="bg-white border border-slate-250 border-slate-200 rounded-xl p-2 outline-none text-slate-700"
+                        className="bg-white border border-slate-200 rounded-xl p-2 outline-none text-slate-700"
                       >
                         {timeChoices.map(t => <option key={t} value={t}>{t}</option>)}
                       </select>
@@ -140,8 +140,8 @@ export default function DoctorAvailability() {
               </button>
               <button 
                 type="button"
-                onClick={() => navigate('/doctor-dashboard')}
-                className="bg-slate-100 hover:bg-slate-200 px-6 py-3 rounded-xl text-sm transition-all text-slate-755 font-bold text-slate-700"
+                onClick={() => navigate('/dashboard/doctor')}
+                className="bg-slate-100 hover:bg-slate-200 px-6 py-3 rounded-xl text-sm transition-all text-slate-700 font-bold"
               >
                 Back to Dashboard
               </button>
